@@ -96,10 +96,15 @@ function renderAdmin() {
   $("#active-invite-code").textContent = currentEvent?.invite_code || "";
   $("#teacher-view-code-display").hidden = !onlineMode || !isAdmin || !teacherViewCode;
   $("#teacher-view-code-text").textContent = teacherViewCode || "";
+  $("#admin-wish-form").hidden = !onlineMode || !isAdmin;
+  const adminWishSender = $("#admin-wish-sender");
+  if (!adminWishSender.value && typeof currentUser?.user_metadata?.display_name === "string") {
+    adminWishSender.value = currentUser.user_metadata.display_name;
+  }
   $("#reset-demo").hidden = onlineMode;
   $("#teacher-form").querySelector("label").textContent = "Tên hiển thị của giáo viên";
   $("#admin-dialog .admin-notice").textContent = onlineMode
-    ? "Tài khoản admin có thể cập nhật tên, thứ tự và nội dung lời chúc."
+    ? "Admin có thể đổi tên giáo viên, gửi lời chúc và quản lý các món quà."
     : "Bản xem trước lưu dữ liệu trên trình duyệt này. Chưa có tài khoản hoặc đồng bộ Internet.";
   const list = $("#admin-wishes");
   list.replaceChildren();
@@ -745,25 +750,27 @@ $("#logout-button").addEventListener("click", async () => {
   showToast("Đã đăng xuất.");
 });
 
-$("#wish-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const errorBox = $("#form-error");
+async function submitWishForm(form) {
+  const isAdminWish = form.id === "admin-wish-form";
+  const errorBox = form.querySelector(".form-error");
   const submitButton = form.querySelector('button[type="submit"]');
   errorBox.textContent = "";
   submitButton.disabled = true;
   let uploadedPath = "";
   try {
-    const file = $("#wish-photo").files[0];
+    const file = form.querySelector('input[type="file"]').files[0];
     if (file && !file.type.startsWith("image/")) throw new Error("Vui lòng chọn một tệp hình ảnh.");
     if (file && file.size > 8 * 1024 * 1024) throw new Error("Ảnh cần nhỏ hơn 8 MB.");
     const photo = file ? await resizeImage(file) : "";
     const wish = {
-      sender: $("#sender-name").value.trim(),
-      message: $("#wish-message").value.trim(),
+      sender: form.querySelector('[name="sender"]').value.trim(),
+      message: form.querySelector('[name="message"]').value.trim(),
       photo,
     };
     if (!wish.sender || !wish.message) throw new Error("Vui lòng nhập tên và lời chúc.");
+    if (isAdminWish && (!onlineMode || !isAdmin)) {
+      throw new Error("Chỉ Admin của sự kiện mới có thể gửi lời chúc tại đây.");
+    }
     if (onlineConfigured && (!currentUser || !currentEvent)) {
       throw new Error("Hãy đăng nhập và tham gia một sự kiện trước khi gửi lời chúc.");
     }
@@ -794,10 +801,10 @@ $("#wish-form").addEventListener("submit", async (event) => {
         throw new Error("Bộ nhớ trình duyệt đã đầy. Hãy thử gửi lời chúc không kèm ảnh.");
       }
     }
-    renderAll();
     form.reset();
-    $("#wish-dialog").close();
-    showToast("Món quà đã được đặt dưới cây thông!");
+    renderAll();
+    if (!isAdminWish) $("#wish-dialog").close();
+    showToast(isAdminWish ? "Đã thêm lời chúc của Admin!" : "Món quà đã được đặt dưới cây thông!");
   } catch (error) {
     console.error("Không thể gửi lời chúc:", error);
     if (uploadedPath && client) {
@@ -808,6 +815,15 @@ $("#wish-form").addEventListener("submit", async (event) => {
   } finally {
     submitButton.disabled = false;
   }
+}
+
+$("#wish-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  void submitWishForm(event.currentTarget);
+});
+$("#admin-wish-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  void submitWishForm(event.currentTarget);
 });
 
 $("#teacher-form").addEventListener("submit", async (event) => {

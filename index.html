@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=teacher-wrapped" />
+    <link rel="stylesheet" href="style.css?v=teacher-admin-wish" />
   </head>
   <body>
     <div class="snow snow-one" aria-hidden="true"></div>
@@ -116,6 +116,17 @@
             <input id="teacher-name" maxlength="60" required />
             <button type="submit" class="button button-green">Lưu tên</button>
           </div>
+        </form>
+        <form id="admin-wish-form" class="admin-wish-form" hidden>
+          <h3>Gửi lời chúc của Admin</h3>
+          <label for="admin-wish-sender">Tên hiển thị</label>
+          <input id="admin-wish-sender" name="sender" maxlength="40" placeholder="Tên của bạn" required />
+          <label for="admin-wish-message">Lời chúc</label>
+          <textarea id="admin-wish-message" name="message" rows="3" maxlength="500" placeholder="Viết lời chúc gửi cô..." required></textarea>
+          <label class="upload-label" for="admin-wish-photo">Thêm ảnh <span>(không bắt buộc)</span></label>
+          <input id="admin-wish-photo" name="photo" type="file" accept="image/*" />
+          <div class="form-error" id="admin-wish-error" role="alert"></div>
+          <button type="submit" class="button button-green button-full">Đăng lời chúc</button>
         </form>
         <div class="admin-list-heading">
           <h3>Các món quà</h3>
@@ -225,6 +236,6 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
-    <script src="app.js?v=teacher-wrapped"></script>
+    <script src="app.js?v=teacher-admin-wish"></script>
   </body>
 </html>

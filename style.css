@@ -166,6 +166,8 @@ h1 span { color: var(--red); }
   .teacher-page-flip-forward, .teacher-page-flip-back { animation: none; }
 }
 .teacher-form { padding-bottom: 19px; border-bottom: 1px solid #eee9df; }
+.admin-wish-form { padding: 18px 0; border-bottom: 1px solid #eee9df; }
+.admin-wish-form h3 { margin: 0 0 4px; font: 600 15px "Playfair Display", Georgia, serif; }
 .inline-field { display: flex; gap: 8px; }
 .inline-field .button { white-space: nowrap; }
 .admin-list-heading { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 10px; }
