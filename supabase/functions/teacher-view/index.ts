@@ -11,6 +11,7 @@ type StoredWish = {
   message: string;
   photo_path: string | null;
   position: number;
+  gift_position: number | null;
   created_at: string;
 };
 type VisibleWish = {
@@ -18,6 +19,7 @@ type VisibleWish = {
   message: string;
   photo_url: string | null;
   position: number;
+  gift_position: number | null;
   created_at: string;
 };
 
@@ -120,7 +122,7 @@ runtime.Deno.serve(async (request: Request) => {
   const event: TeacherEvent = { teacher_name: eventRow.teacher_name };
 
   const wishesUrl = new URL(`${projectUrl}/rest/v1/wishes`);
-  wishesUrl.searchParams.set("select", "sender,message,photo_path,position,created_at");
+  wishesUrl.searchParams.set("select", "sender,message,photo_path,position,gift_position,created_at");
   wishesUrl.searchParams.set("event_id", `eq.${eventId}`);
   wishesUrl.searchParams.set("order", "position.asc,created_at.asc");
   const wishesResponse = await fetch(wishesUrl, { headers: serviceHeaders });
@@ -136,12 +138,22 @@ runtime.Deno.serve(async (request: Request) => {
 
   const wishes: VisibleWish[] = [];
   for (const wishData of wishesData) {
+    if (!isRecord(wishData)) {
+      console.error("Teacher view wishes lookup returned an invalid wish.");
+      return respond({ error: "Không thể tải lời chúc lúc này." }, 500);
+    }
+    const giftPosition = wishData.gift_position;
     if (
-      !isRecord(wishData)
-      || typeof wishData.sender !== "string"
+      typeof wishData.sender !== "string"
       || typeof wishData.message !== "string"
       || !(wishData.photo_path === null || typeof wishData.photo_path === "string")
       || typeof wishData.position !== "number"
+      || !(giftPosition === null || (
+        typeof giftPosition === "number"
+        && Number.isInteger(giftPosition)
+        && giftPosition >= 0
+        && giftPosition <= 7
+      ))
       || typeof wishData.created_at !== "string"
     ) {
       console.error("Teacher view wishes lookup returned an invalid wish.");
@@ -153,6 +165,7 @@ runtime.Deno.serve(async (request: Request) => {
       message: wishData.message,
       photo_path: wishData.photo_path,
       position: wishData.position,
+      gift_position: giftPosition,
       created_at: wishData.created_at,
     };
     let photoUrl: string | null = null;
@@ -188,6 +201,7 @@ runtime.Deno.serve(async (request: Request) => {
       message: wish.message,
       photo_url: photoUrl,
       position: wish.position,
+      gift_position: wish.gift_position,
       created_at: wish.created_at,
     });
   }

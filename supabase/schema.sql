@@ -47,6 +47,7 @@ create table if not exists public.wishes (
   sender text not null check (char_length(sender) between 1 and 40),
   message text not null check (char_length(message) between 1 and 500),
   photo_path text,
+  gift_position smallint check (gift_position between 0 and 7),
   position integer not null default 0,
   created_at timestamptz not null default now()
 );

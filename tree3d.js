@@ -162,14 +162,32 @@ function setWishes(wishes) {
   const giftSize = Math.max(treeHeight * 0.032, Math.min(treeHeight * 0.09, treeHeight * 0.24 / Math.sqrt(wishes.length)));
   const firstRadius = Math.max(treeFootprint * 1.05, giftSize * 2.35, treeHeight * 0.15);
   const ringGap = Math.max(giftSize * 2.35, treeHeight * 0.13);
-  const perRing = 12;
-  const outerRadius = firstRadius + (Math.ceil(wishes.length / perRing) - 1) * ringGap;
+  const occupiedSectors = [];
+  const placements = wishes.map((wish, index) => {
+    const position = wish.gift_position;
+    const preferredSector = Number.isInteger(position) && position >= 0 && position < 8
+      ? position
+      : index % 8;
+    for (let ring = 0; ; ring++) {
+      const sectors = occupiedSectors[ring] || (occupiedSectors[ring] = new Set());
+      if (sectors.size === 8) continue;
+      for (let offset = 0; offset < 8; offset++) {
+        const candidates = offset === 0
+          ? [preferredSector]
+          : [(preferredSector + offset) % 8, (preferredSector - offset + 8) % 8];
+        const sector = candidates.find((candidate) => !sectors.has(candidate));
+        if (sector === undefined) continue;
+        sectors.add(sector);
+        return { sector, ring };
+      }
+    }
+  });
+  const outerRing = Math.max(...placements.map((placement) => placement.ring));
+  const outerRadius = firstRadius + outerRing * ringGap;
 
   wishes.forEach((_, index) => {
-    const ring = Math.floor(index / perRing);
-    const ringIndex = index % perRing;
-    const countInRing = Math.min(perRing, wishes.length - ring * perRing);
-    const angle = (ringIndex + 0.5) * (Math.PI * 2 / countInRing) + ring * 0.16;
+    const { sector, ring } = placements[index];
+    const angle = sector * Math.PI * 2 / 8;
     const gift = makeGift(giftSize, colors[index % colors.length], index);
     const radius = firstRadius + ring * ringGap;
     gift.position.set(treeAnchor.x + Math.sin(angle) * radius, 0.015, treeAnchor.z + Math.cos(angle) * radius);

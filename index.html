@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=tree-orbit-v15" />
+    <link rel="stylesheet" href="style.css?v=tree-orbit-v18" />
     <script type="importmap">
       {
         "imports": {
@@ -37,11 +37,12 @@
       <p class="demo-banner" id="demo-banner">Bản xem trước: dữ liệu chỉ được lưu trên trình duyệt này.</p>
       <section class="intro">
         <p class="eyebrow"><span></span> MỘT NGÀY THẬT ĐẶC BIỆT <span></span></p>
-        <h1>Gửi ngàn lời thương<br />đến <span id="teacher-heading">Cô giáo thân yêu</span></h1>
-        <p class="intro-copy">Mỗi món quà là một lời chúc nhỏ, gom lại thành thật nhiều yêu thương.<br class="desktop-break" /> Chạm vào hộp quà để khám phá nhé!</p>
+        <h1><span class="title-line">Gửi ngàn lời thương</span><span class="title-line">đến <span id="teacher-heading">Cô giáo thân yêu</span></span></h1>
+        <p class="intro-copy" id="intro-copy">Mỗi món quà là một lời chúc nhỏ, gom lại thành thật nhiều yêu thương.<br class="desktop-break" /> Chạm vào hộp quà để khám phá nhé!</p>
         <button class="button button-green teacher-view-link" id="teacher-view-open" type="button">
           Dành cho cô giáo: Xem lời chúc <span aria-hidden="true">↗</span>
         </button>
+        <button class="button button-quiet teacher-tree-exit" id="teacher-tree-exit" type="button" hidden>Quay lại trang lời chúc</button>
       </section>
 
       <section class="scene" aria-label="Cây thông và những hộp quà lời chúc">
@@ -73,7 +74,7 @@
         <div class="snow-ground" aria-hidden="true"></div>
       </section>
 
-      <section class="wish-cta">
+      <section class="wish-cta" id="wish-cta">
         <div class="cta-icon" aria-hidden="true">✉</div>
         <div class="cta-text">
           <h2>Món quà của bạn đang chờ được đặt dưới cây thông</h2>
@@ -96,6 +97,45 @@
         <textarea id="wish-message" name="message" rows="4" maxlength="500" placeholder="Chúc cô luôn vui vẻ, nhiều sức khỏe..." required></textarea>
         <label class="upload-label" for="wish-photo">Thêm một tấm ảnh <span>(không bắt buộc)</span></label>
         <input id="wish-photo" name="photo" type="file" accept="image/*" />
+        <fieldset class="gift-position-fieldset">
+          <legend>Chọn vị trí đặt quà</legend>
+          <p>Trên là phía sau, dưới là phía trước (phía bạn). Chỗ trùng sẽ được tự phân bổ quanh cây.</p>
+          <div class="gift-position-picker" role="radiogroup" aria-label="Vị trí hộp quà quanh cây">
+            <label class="gift-position-choice position-back">
+              <input type="radio" name="gift_position" value="4" aria-label="Phía sau" />
+              <span aria-hidden="true"></span>
+            </label>
+            <label class="gift-position-choice position-back-right">
+              <input type="radio" name="gift_position" value="3" aria-label="Phía sau bên phải" />
+              <span aria-hidden="true"></span>
+            </label>
+            <label class="gift-position-choice position-right">
+              <input type="radio" name="gift_position" value="2" aria-label="Bên phải" />
+              <span aria-hidden="true"></span>
+            </label>
+            <label class="gift-position-choice position-front-right">
+              <input type="radio" name="gift_position" value="1" aria-label="Phía trước bên phải" />
+              <span aria-hidden="true"></span>
+            </label>
+            <label class="gift-position-choice position-front">
+              <input type="radio" name="gift_position" value="0" aria-label="Phía trước" checked required />
+              <span aria-hidden="true"></span>
+            </label>
+            <label class="gift-position-choice position-front-left">
+              <input type="radio" name="gift_position" value="7" aria-label="Phía trước bên trái" />
+              <span aria-hidden="true"></span>
+            </label>
+            <label class="gift-position-choice position-left">
+              <input type="radio" name="gift_position" value="6" aria-label="Bên trái" />
+              <span aria-hidden="true"></span>
+            </label>
+            <label class="gift-position-choice position-back-left">
+              <input type="radio" name="gift_position" value="5" aria-label="Phía sau bên trái" />
+              <span aria-hidden="true"></span>
+            </label>
+            <span class="gift-position-center" aria-hidden="true">🎄</span>
+          </div>
+        </fieldset>
         <div class="form-error" id="form-error" role="alert"></div>
         <button class="button button-green button-full" type="submit">Đặt quà dưới cây <span aria-hidden="true">✦</span></button>
       </form>
@@ -142,6 +182,45 @@
           <textarea id="admin-wish-message" name="message" rows="3" maxlength="500" placeholder="Viết lời chúc gửi cô..." required></textarea>
           <label class="upload-label" for="admin-wish-photo">Thêm ảnh <span>(không bắt buộc)</span></label>
           <input id="admin-wish-photo" name="photo" type="file" accept="image/*" />
+          <fieldset class="gift-position-fieldset">
+            <legend>Chọn vị trí đặt quà</legend>
+            <p>Trên là phía sau, dưới là phía trước (phía bạn). Chỗ trùng sẽ được tự phân bổ quanh cây.</p>
+            <div class="gift-position-picker" role="radiogroup" aria-label="Vị trí hộp quà quanh cây">
+              <label class="gift-position-choice position-back">
+                <input type="radio" name="gift_position" value="4" aria-label="Phía sau" />
+                <span aria-hidden="true"></span>
+              </label>
+              <label class="gift-position-choice position-back-right">
+                <input type="radio" name="gift_position" value="3" aria-label="Phía sau bên phải" />
+                <span aria-hidden="true"></span>
+              </label>
+              <label class="gift-position-choice position-right">
+                <input type="radio" name="gift_position" value="2" aria-label="Bên phải" />
+                <span aria-hidden="true"></span>
+              </label>
+              <label class="gift-position-choice position-front-right">
+                <input type="radio" name="gift_position" value="1" aria-label="Phía trước bên phải" />
+                <span aria-hidden="true"></span>
+              </label>
+              <label class="gift-position-choice position-front">
+                <input type="radio" name="gift_position" value="0" aria-label="Phía trước" checked required />
+                <span aria-hidden="true"></span>
+              </label>
+              <label class="gift-position-choice position-front-left">
+                <input type="radio" name="gift_position" value="7" aria-label="Phía trước bên trái" />
+                <span aria-hidden="true"></span>
+              </label>
+              <label class="gift-position-choice position-left">
+                <input type="radio" name="gift_position" value="6" aria-label="Bên trái" />
+                <span aria-hidden="true"></span>
+              </label>
+              <label class="gift-position-choice position-back-left">
+                <input type="radio" name="gift_position" value="5" aria-label="Phía sau bên trái" />
+                <span aria-hidden="true"></span>
+              </label>
+              <span class="gift-position-center" aria-hidden="true">🎄</span>
+            </div>
+          </fieldset>
           <div class="form-error" id="admin-wish-error" role="alert"></div>
           <button type="submit" class="button button-green button-full">Đăng lời chúc</button>
         </form>
@@ -166,6 +245,25 @@
           <div class="form-error" id="teacher-view-error" role="alert"></div>
           <button class="button button-green button-full" id="teacher-view-submit" type="submit">Xem lời chúc</button>
         </form>
+      </section>
+    </dialog>
+
+    <dialog class="modal" id="teacher-view-mode-dialog">
+      <section class="modal-card teacher-mode-card">
+        <button class="modal-close" type="button" data-close="teacher-view-mode-dialog" aria-label="Đóng">×</button>
+        <p class="eyebrow">CHỌN CÁCH XEM</p>
+        <h2>Cô muốn mở quà thế nào?</h2>
+        <p class="modal-subtitle">Cô có thể xem lời chúc như một câu chuyện hoặc tự chọn từng hộp quà trên cây.</p>
+        <div class="teacher-mode-options">
+          <button class="teacher-mode-option" id="teacher-view-story" type="button">
+            <strong>Xem trình chiếu</strong>
+            <span>Lật mở lời chúc lần lượt trong khoảng 15 giây.</span>
+          </button>
+          <button class="teacher-mode-option" id="teacher-view-tree" type="button">
+            <strong>Tự chọn quà trên cây</strong>
+            <span>Xoay cây và chọn món quà cô muốn mở.</span>
+          </button>
+        </div>
       </section>
     </dialog>
 
@@ -253,7 +351,7 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
-    <script type="module" id="tree3d-module" src="tree3d.js?v=tree-orbit-v15"></script>
-    <script src="app.js?v=tree-orbit-v15"></script>
+    <script type="module" id="tree3d-module" src="tree3d.js?v=tree-orbit-v18"></script>
+    <script src="app.js?v=tree-orbit-v18"></script>
   </body>
 </html>

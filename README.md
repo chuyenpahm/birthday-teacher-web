@@ -18,7 +18,7 @@ Sau đó mở `http://localhost:8000`.
 
 ## Cây thông 3D
 
-Mô hình cây thông được lưu tại `assets/models/christmas-tree.glb`. Three.js và OrbitControls được tải từ jsDelivr, vì vậy trình duyệt cần kết nối Internet để hiển thị mô hình. Có thể kéo hoặc vuốt để xoay quanh cây, dùng cuộn/thu phóng để chọn quà, hoặc nhấn **Xoay 360°**. Các nút quà hỗ trợ bàn phím; nếu trình duyệt không tải được mô hình 3D, danh sách quà vẫn dùng được.
+Mô hình cây thông được lưu tại `assets/models/christmas-tree.glb`. Three.js và OrbitControls được tải từ jsDelivr, vì vậy trình duyệt cần kết nối Internet để hiển thị mô hình. Có thể kéo hoặc vuốt để xoay quanh cây, dùng cuộn/thu phóng để chọn quà, hoặc nhấn **Xoay 360°**. Khi gửi lời chúc, mỗi người chọn một trong tám hướng đặt quà quanh cây; nếu nhiều người chọn cùng hướng, quà sẽ tự phân bổ quanh cây để tránh chồng lấp. Sau khi nhập mã xem, cô giáo có thể chọn trình chiếu hoặc tự mở từng hộp quà trên cây. Các nút quà hỗ trợ bàn phím; nếu trình duyệt không tải được mô hình 3D, danh sách quà vẫn dùng được.
 
 ## Backend Supabase đã cấu hình
 

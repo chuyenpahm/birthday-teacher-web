@@ -8,6 +8,7 @@ const sampleWishes = [
 ];
 
 const $ = (selector) => document.querySelector(selector);
+const defaultIntroCopy = $("#intro-copy").innerHTML;
 const config = window.BIRTHDAY_SUPABASE || {};
 const onlineConfigured = Boolean(config.url && config.anonKey);
 const client = onlineConfigured && window.supabase
@@ -21,6 +22,8 @@ let currentUser = null;
 let currentEvent = null;
 let isAdmin = false;
 let teacherViewCode = null;
+let teacherViewData = null;
+let teacherTreeMode = false;
 let teacherStorySlides = [];
 let teacherStoryIndex = 0;
 let teacherStoryAutoSlideCount = 0;
@@ -64,17 +67,25 @@ function showToast(message) {
 }
 
 function renderGifts() {
+  const wishes = teacherTreeMode && teacherViewData ? teacherViewData.wishes : state.wishes;
   giftStage.replaceChildren();
-  state.wishes.forEach((wish, index) => {
+  giftStage.setAttribute(
+    "aria-label",
+    teacherTreeMode ? "Cô giáo chọn một hộp quà để đọc lời chúc" : "Các hộp quà 3D quanh cây thông",
+  );
+  wishes.forEach((wish, index) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "gift-accessibility-button";
     button.textContent = `Mở món quà ${index + 1}`;
     button.setAttribute("aria-label", `Mở món quà ${index + 1}`);
-    button.addEventListener("click", () => openWish(wish));
+    button.addEventListener("click", () => openWish(
+      wish,
+      teacherTreeMode && teacherViewData ? teacherViewData.teacher_name : state.teacher,
+    ));
     giftStage.append(button);
   });
-  window.dispatchEvent(new CustomEvent("birthday-wishes-changed", { detail: state.wishes }));
+  window.dispatchEvent(new CustomEvent("birthday-wishes-changed", { detail: wishes }));
 }
 
 function renderAdmin() {
@@ -144,19 +155,40 @@ function makeAction(label, accessibleName, disabled, action, extraClass = "") {
   return button;
 }
 
-function openWish(wish) {
-  $("#message-title").textContent = `Gửi đến ${state.teacher}`;
+function openWish(wish, teacherName = state.teacher) {
+  $("#message-title").textContent = `Gửi đến ${teacherName}`;
   $("#message-body").textContent = wish.message;
   $("#message-sender").textContent = wish.sender;
   const photoWrap = $("#message-photo-wrap");
   photoWrap.replaceChildren();
-  if (wish.photo) {
+  const photo = wish.photo || wish.photo_url;
+  if (photo) {
     const image = document.createElement("img");
-    image.src = wish.photo;
+    image.src = photo;
     image.alt = `Ảnh được gửi bởi ${wish.sender}`;
     photoWrap.append(image);
   }
   $("#message-dialog").showModal();
+}
+
+function showTeacherGiftTree() {
+  if (!teacherViewData) {
+    showToast("Phiên xem đã hết. Cô vui lòng nhập lại mã.");
+    return;
+  }
+  teacherTreeMode = true;
+  $("#teacher-view-mode-dialog").close();
+  renderAll();
+  $(".scene").scrollIntoView({
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    block: "center",
+  });
+}
+
+function exitTeacherGiftTree() {
+  teacherTreeMode = false;
+  teacherViewData = null;
+  renderAll();
 }
 
 function groupTeacherWishes(wishes) {
@@ -374,7 +406,15 @@ async function deleteWish(id) {
 }
 
 function renderAll() {
-  $("#teacher-heading").textContent = state.teacher;
+  const activeTeacherName = teacherTreeMode && teacherViewData ? teacherViewData.teacher_name : state.teacher;
+  $("#teacher-heading").textContent = activeTeacherName;
+  $("#intro-copy").innerHTML = defaultIntroCopy;
+  $("#teacher-view-open").hidden = teacherTreeMode;
+  $("#teacher-tree-exit").hidden = !teacherTreeMode;
+  $("#wish-cta").hidden = teacherTreeMode;
+  if (teacherTreeMode) {
+    $("#intro-copy").textContent = "Cô hãy xoay cây thông và chọn một hộp quà để đọc lời chúc.";
+  }
   $("#demo-banner").hidden = onlineConfigured;
   $("#admin-open").hidden = onlineConfigured && (!onlineMode || !isAdmin);
   $("#logout-button").hidden = !onlineMode || !currentUser;
@@ -411,7 +451,7 @@ function resizeImage(file) {
 
 async function loadWishes() {
   const { data, error } = await client.from("wishes")
-    .select("id,event_id,author_id,sender,message,photo_path,position,created_at")
+    .select("id,event_id,author_id,sender,message,photo_path,position,gift_position,created_at")
     .eq("event_id", currentEvent.id)
     .order("position", { ascending: true })
     .order("created_at", { ascending: true });
@@ -581,6 +621,22 @@ $("#teacher-view-open").addEventListener("click", () => {
   $("#teacher-view-error").textContent = "";
   $("#teacher-view-code-dialog").showModal();
 });
+$("#teacher-view-story").addEventListener("click", () => {
+  if (!teacherViewData) {
+    showToast("Phiên xem đã hết. Cô vui lòng nhập lại mã.");
+    return;
+  }
+  const { teacher_name: teacherName, wishes } = teacherViewData;
+  $("#teacher-view-mode-dialog").close();
+  teacherViewData = null;
+  startTeacherStory(teacherName, wishes);
+  $("#teacher-view-results-dialog").showModal();
+});
+$("#teacher-view-tree").addEventListener("click", showTeacherGiftTree);
+$("#teacher-tree-exit").addEventListener("click", exitTeacherGiftTree);
+$("#teacher-view-mode-dialog").addEventListener("close", () => {
+  if (!teacherTreeMode) teacherViewData = null;
+});
 $("#teacher-story-prev").addEventListener("click", () => {
   if (teacherStoryIndex > 0) showTeacherStorySlide(teacherStoryIndex - 1, -1);
 });
@@ -632,9 +688,10 @@ $("#teacher-view-form").addEventListener("submit", async (event) => {
     if (typeof result.teacher_name !== "string" || !Array.isArray(result.wishes)) {
       throw new Error("Dữ liệu lời chúc không hợp lệ.");
     }
-    startTeacherStory(result.teacher_name, result.wishes);
+    teacherViewData = { teacher_name: result.teacher_name, wishes: result.wishes };
+    teacherTreeMode = false;
     $("#teacher-view-code-dialog").close();
-    $("#teacher-view-results-dialog").showModal();
+    $("#teacher-view-mode-dialog").showModal();
   } catch (error) {
     console.error("Không thể tải lời chúc cho giáo viên:", error);
     errorBox.textContent = error.message || "Không thể tải lời chúc. Hãy kiểm tra mã và thử lại.";
@@ -749,11 +806,17 @@ async function submitWishForm(form) {
     const file = form.querySelector('input[type="file"]').files[0];
     if (file && !file.type.startsWith("image/")) throw new Error("Vui lòng chọn một tệp hình ảnh.");
     if (file && file.size > 8 * 1024 * 1024) throw new Error("Ảnh cần nhỏ hơn 8 MB.");
+    const positionInput = form.querySelector('input[name="gift_position"]:checked');
+    const giftPosition = Number(positionInput?.value);
+    if (!Number.isInteger(giftPosition) || giftPosition < 0 || giftPosition > 7) {
+      throw new Error("Hãy chọn vị trí đặt hộp quà quanh cây.");
+    }
     const photo = file ? await resizeImage(file) : "";
     const wish = {
       sender: form.querySelector('[name="sender"]').value.trim(),
       message: form.querySelector('[name="message"]').value.trim(),
       photo,
+      gift_position: giftPosition,
     };
     if (!wish.sender || !wish.message) throw new Error("Vui lòng nhập tên và lời chúc.");
     if (isAdminWish && (!onlineMode || !isAdmin)) {
@@ -778,6 +841,7 @@ async function submitWishForm(form) {
         message: wish.message,
         photo_path: uploadedPath || null,
         position: state.wishes.length,
+        gift_position: wish.gift_position,
       });
       if (error) throw error;
       await loadWishes();
