@@ -174,6 +174,18 @@ function updateModelDimensions(refitCamera = false) {
   if (controls && (refitCamera || expanded)) fitCamera();
 }
 
+function updateInteractionHint() {
+  if (giftButtons.dataset.canArrange !== "true") {
+    status.textContent = "Chạm hộp quà để mở, kéo nền để xoay cây.";
+  } else if (giftButtons.dataset.personalOnly === "true") {
+    status.textContent = Number(giftButtons.dataset.ownGiftCount) > 0
+      ? "Quà của bạn được đánh dấu; giữ và kéo để di chuyển hoặc xếp chồng."
+      : "Gửi lời chúc để có hộp quà của riêng bạn.";
+  } else {
+    status.textContent = "Giữ và kéo hộp quà để di chuyển hoặc xếp chồng.";
+  }
+}
+
 function setWishes(wishes) {
   for (const gift of giftGroups) {
     turntable.remove(gift);
@@ -189,9 +201,7 @@ function setWishes(wishes) {
   giftGroups.length = 0;
 
   if (!assetDimensions) return;
-  status.textContent = giftButtons.dataset.canArrange === "true"
-    ? "Giữ và kéo hộp quà để di chuyển hoặc xếp chồng."
-    : "Chạm hộp quà để mở, kéo nền để xoay cây.";
+  updateInteractionHint();
   if (!wishes.length) {
     modelDimensions = assetDimensions.clone();
     setGroundRadius(groundRadius);
@@ -348,6 +358,7 @@ giftButtons.addEventListener("pointerdown", (event) => {
   if (
     !button
     || giftButtons.dataset.canArrange !== "true"
+    || button.dataset.canMove !== "true"
     || giftButtons.classList.contains("accessibility-menu")
     || (event.pointerType === "mouse" && event.button !== 0)
   ) return;
@@ -527,9 +538,7 @@ if (controls) {
 
       sceneElement.classList.add("tree3d-ready");
       rotateButton.disabled = false;
-      status.textContent = giftButtons.dataset.canArrange === "true"
-        ? "Giữ và kéo hộp quà để di chuyển hoặc xếp chồng."
-        : "Chạm hộp quà để mở, kéo nền để xoay cây.";
+      updateInteractionHint();
       resizeViewer();
       window.dispatchEvent(new Event("birthday-tree3d-ready"));
     },

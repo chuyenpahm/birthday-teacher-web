@@ -69,18 +69,32 @@ function showToast(message) {
 
 function renderGifts() {
   const wishes = teacherTreeMode && teacherViewData ? teacherViewData.wishes : state.wishes;
+  const personalOnly = onlineMode && Boolean(currentUser && currentEvent) && !teacherTreeMode;
+  let ownGiftCount = 0;
   giftStage.replaceChildren();
   giftStage.setAttribute(
     "aria-label",
     teacherTreeMode ? "Cô giáo chọn một hộp quà để đọc lời chúc" : "Các hộp quà 3D quanh cây thông",
   );
+  giftStage.dataset.personalOnly = String(personalOnly);
   wishes.forEach((wish, index) => {
+    const isOwnGift = personalOnly && wish.author_id === currentUser.id;
+    if (isOwnGift) ownGiftCount++;
     const button = document.createElement("button");
     button.type = "button";
     button.className = "gift-accessibility-button";
+    button.classList.toggle("is-own-gift", isOwnGift);
     button.dataset.wishIndex = String(index);
+    button.dataset.canMove = String(
+      !teacherTreeMode && (!onlineConfigured || Boolean(personalOnly && isOwnGift)),
+    );
     button.textContent = `Mở món quà ${index + 1}`;
-    button.setAttribute("aria-label", `Mở món quà ${index + 1}`);
+    button.setAttribute(
+      "aria-label",
+      isOwnGift
+        ? `Hộp quà của bạn, món ${index + 1}. Chạm để mở, giữ và kéo để di chuyển.`
+        : `Mở món quà ${index + 1}`,
+    );
     button.addEventListener("click", () => {
       const suppressClick = Number(button.dataset.suppressClickUntil) > Date.now();
       delete button.dataset.suppressClickUntil;
@@ -89,6 +103,7 @@ function renderGifts() {
     });
     giftStage.append(button);
   });
+  giftStage.dataset.ownGiftCount = String(ownGiftCount);
   window.dispatchEvent(new CustomEvent("birthday-wishes-changed", { detail: wishes }));
 }
 
@@ -514,6 +529,12 @@ window.addEventListener("birthday-gift-moved", async (event) => {
   const { id, x, z, stack } = event.detail;
   const wish = state.wishes.find((item) => item.id === id);
   if (!wish || giftStage.dataset.canArrange !== "true") return;
+  if (onlineMode && wish.author_id !== currentUser?.id) {
+    console.error("Tài khoản chỉ được di chuyển hộp quà của mình.");
+    showToast("Bạn chỉ có thể di chuyển hộp quà của mình.");
+    renderGifts();
+    return;
+  }
   if (!Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 8 || Math.abs(z) > 8
     || !Number.isInteger(stack) || stack < 0 || stack > 12) {
     console.error("Hộp quà được kéo đến vị trí không hợp lệ.");
