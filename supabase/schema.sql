@@ -1,0 +1,286 @@
+create extension if not exists pgcrypto;
+
+create table if not exists public.events (
+  id uuid primary key default gen_random_uuid(),
+  admin_id uuid not null unique references auth.users(id) on delete cascade,
+  teacher_name text not null check (char_length(teacher_name) between 1 and 60),
+  invite_code text not null unique check (char_length(invite_code) between 6 and 20),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.event_members (
+  event_id uuid not null references public.events(id) on delete cascade,
+  user_id uuid not null unique references auth.users(id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  primary key (event_id, user_id)
+);
+
+create table if not exists public.wishes (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.events(id) on delete cascade,
+  author_id uuid not null references auth.users(id) on delete cascade,
+  sender text not null check (char_length(sender) between 1 and 40),
+  message text not null check (char_length(message) between 1 and 500),
+  photo_path text,
+  position integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists wishes_event_position_idx on public.wishes(event_id, position, created_at);
+
+create or replace function public.is_event_admin(event_uuid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.events
+    where id = event_uuid and admin_id = (select auth.uid())
+  );
+$$;
+
+create or replace function public.is_event_member(event_uuid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select public.is_event_admin(event_uuid)
+    or exists (
+      select 1 from public.event_members
+      where event_id = event_uuid and user_id = (select auth.uid())
+    );
+$$;
+
+alter table public.events enable row level security;
+alter table public.event_members enable row level security;
+alter table public.wishes enable row level security;
+
+drop policy if exists "Members can read their event" on public.events;
+create policy "Members can read their event" on public.events
+  for select to authenticated
+  using (public.is_event_member(id));
+
+drop policy if exists "Authenticated users can create their own event" on public.events;
+create policy "Authenticated users can create their own event" on public.events
+  for insert to authenticated
+  with check (admin_id = (select auth.uid()));
+
+drop policy if exists "Admins can update their event" on public.events;
+create policy "Admins can update their event" on public.events
+  for update to authenticated
+  using (public.is_event_admin(id))
+  with check (public.is_event_admin(id));
+
+drop policy if exists "Users and admins can read event memberships" on public.event_members;
+create policy "Users and admins can read event memberships" on public.event_members
+  for select to authenticated
+  using (user_id = (select auth.uid()) or public.is_event_admin(event_id));
+
+drop policy if exists "Admins can add event members" on public.event_members;
+create policy "Admins can add event members" on public.event_members
+  for insert to authenticated
+  with check (public.is_event_admin(event_id));
+
+drop policy if exists "Event members can read wishes" on public.wishes;
+create policy "Event members can read wishes" on public.wishes
+  for select to authenticated
+  using (public.is_event_member(event_id));
+
+drop policy if exists "Members can add their own wishes" on public.wishes;
+create policy "Members can add their own wishes" on public.wishes
+  for insert to authenticated
+  with check (
+    author_id = (select auth.uid())
+    and public.is_event_member(event_id)
+  );
+
+drop policy if exists "Admins can update wishes" on public.wishes;
+create policy "Admins can update wishes" on public.wishes
+  for update to authenticated
+  using (public.is_event_admin(event_id))
+  with check (public.is_event_admin(event_id));
+
+drop policy if exists "Admins can delete wishes" on public.wishes;
+create policy "Admins can delete wishes" on public.wishes
+  for delete to authenticated
+  using (public.is_event_admin(event_id));
+
+create or replace function public.join_event_by_code(invite_code_input text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  matched_event uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'Sign in is required';
+  end if;
+
+  select id into matched_event
+  from public.events
+  where upper(invite_code) = upper(trim(invite_code_input));
+
+  if matched_event is null then
+    raise exception 'Invite code not found';
+  end if;
+
+  insert into public.event_members(event_id, user_id)
+  values (matched_event, auth.uid())
+  on conflict (event_id, user_id) do nothing;
+
+  return matched_event;
+end;
+$$;
+
+create or replace function public.move_event_wish(wish_uuid uuid, target_position integer)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  event_uuid uuid;
+  old_position integer;
+  wish_count integer;
+begin
+  select event_id, position into event_uuid, old_position
+  from public.wishes
+  where id = wish_uuid
+  for update;
+
+  if event_uuid is null or not public.is_event_admin(event_uuid) then
+    raise exception 'Not authorized to reorder this wish';
+  end if;
+
+  perform 1 from public.events where id = event_uuid for update;
+  select count(*) into wish_count from public.wishes where event_id = event_uuid;
+
+  if target_position < 0 or target_position >= wish_count then
+    raise exception 'Invalid target position';
+  end if;
+
+  if old_position < target_position then
+    update public.wishes
+    set position = position - 1
+    where event_id = event_uuid and position > old_position and position <= target_position;
+  elsif old_position > target_position then
+    update public.wishes
+    set position = position + 1
+    where event_id = event_uuid and position >= target_position and position < old_position;
+  end if;
+
+  update public.wishes set position = target_position where id = wish_uuid;
+end;
+$$;
+
+create or replace function public.delete_event_wish(wish_uuid uuid)
+returns text
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  event_uuid uuid;
+  photo_to_delete text;
+begin
+  select event_id into event_uuid
+  from public.wishes
+  where id = wish_uuid;
+
+  if event_uuid is null or not public.is_event_admin(event_uuid) then
+    raise exception 'Not authorized to delete this wish';
+  end if;
+
+  perform 1 from public.events where id = event_uuid for update;
+  delete from public.wishes
+  where id = wish_uuid
+  returning photo_path into photo_to_delete;
+
+  with ranked as (
+    select id, row_number() over (order by position, created_at, id) - 1 as new_position
+    from public.wishes
+    where event_id = event_uuid
+  )
+  update public.wishes as wish
+  set position = ranked.new_position
+  from ranked
+  where wish.id = ranked.id;
+
+  return photo_to_delete;
+end;
+$$;
+
+revoke all on function public.is_event_admin(uuid) from public;
+grant execute on function public.is_event_admin(uuid) to authenticated;
+revoke all on function public.is_event_member(uuid) from public;
+grant execute on function public.is_event_member(uuid) to authenticated;
+revoke all on function public.join_event_by_code(text) from public;
+grant execute on function public.join_event_by_code(text) to authenticated;
+revoke all on function public.move_event_wish(uuid, integer) from public;
+grant execute on function public.move_event_wish(uuid, integer) to authenticated;
+revoke all on function public.delete_event_wish(uuid) from public;
+grant execute on function public.delete_event_wish(uuid) to authenticated;
+
+grant select, insert, update on public.events to authenticated;
+grant select, insert on public.event_members to authenticated;
+grant select, insert, update, delete on public.wishes to authenticated;
+
+insert into storage.buckets(id, name, public)
+values ('birthday-photos', 'birthday-photos', false)
+on conflict (id) do nothing;
+
+insert into storage.buckets(id, name, public)
+values ('birthday-site', 'birthday-site', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "Event members can view event photos" on storage.objects;
+create policy "Event members can view event photos" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'birthday-photos'
+    and public.is_event_member(((storage.foldername(name))[1])::uuid)
+  );
+
+drop policy if exists "Members can upload photos to their event" on storage.objects;
+create policy "Members can upload photos to their event" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'birthday-photos'
+    and array_length(storage.foldername(name), 1) >= 2
+    and (storage.foldername(name))[2] = (select auth.uid())::text
+    and public.is_event_member(((storage.foldername(name))[1])::uuid)
+  );
+
+drop policy if exists "Owners or admins can delete event photos" on storage.objects;
+create policy "Owners or admins can delete event photos" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'birthday-photos'
+    and (
+      (storage.foldername(name))[2] = (select auth.uid())::text
+      or public.is_event_admin(((storage.foldername(name))[1])::uuid)
+    )
+  );
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'wishes'
+  ) then
+    alter publication supabase_realtime add table public.wishes;
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'events'
+  ) then
+    alter publication supabase_realtime add table public.events;
+  end if;
+end
+$$;

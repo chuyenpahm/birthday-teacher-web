@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f1e7" />
+    <title>Mùa quà yêu thương</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="snow snow-one" aria-hidden="true"></div>
+    <div class="snow snow-two" aria-hidden="true"></div>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Mùa quà yêu thương">
+        <span class="brand-mark">✳</span>
+        <span>Mùa quà <strong>yêu thương</strong></span>
+      </a>
+      <div class="topbar-actions">
+        <button class="admin-link" id="account-open" type="button">Đăng nhập / tài khoản</button>
+        <button class="admin-link" id="logout-button" type="button" hidden>Đăng xuất</button>
+        <button class="admin-link" id="admin-open" type="button" hidden><span aria-hidden="true">⚙</span> Quản trị</button>
+      </div>
+    </header>
+
+    <main>
+      <p class="demo-banner" id="demo-banner">Bản xem trước: dữ liệu chỉ được lưu trên trình duyệt này.</p>
+      <section class="intro">
+        <p class="eyebrow"><span></span> MỘT NGÀY THẬT ĐẶC BIỆT <span></span></p>
+        <h1>Gửi ngàn lời thương<br />đến <span id="teacher-heading">Cô giáo thân yêu</span></h1>
+        <p class="intro-copy">Mỗi món quà là một lời chúc nhỏ, gom lại thành thật nhiều yêu thương.<br class="desktop-break" /> Chạm vào hộp quà để khám phá nhé!</p>
+      </section>
+
+      <section class="scene" aria-label="Cây thông và những hộp quà lời chúc">
+        <div class="tree-glow" aria-hidden="true"></div>
+        <div class="tree" aria-hidden="true">
+          <div class="tree-star">✦</div>
+          <div class="tree-layer layer-one"></div>
+          <div class="tree-layer layer-two"></div>
+          <div class="tree-layer layer-three"></div>
+          <div class="tree-trunk"></div>
+          <div class="tree-lights lights-one"></div>
+          <div class="tree-lights lights-two"></div>
+          <div class="tree-lights lights-three"></div>
+          <i class="ornament ornament-a"></i><i class="ornament ornament-b"></i>
+          <i class="ornament ornament-c"></i><i class="ornament ornament-d"></i>
+          <i class="ornament ornament-e"></i><i class="ornament ornament-f"></i>
+          <i class="ornament ornament-g"></i><i class="ornament ornament-h"></i>
+        </div>
+        <div class="gift-stage" id="gift-stage" aria-live="polite"></div>
+        <div class="snow-ground" aria-hidden="true"></div>
+      </section>
+
+      <section class="wish-cta">
+        <div class="cta-icon" aria-hidden="true">✉</div>
+        <div class="cta-text">
+          <h2>Món quà của bạn đang chờ được đặt dưới cây thông</h2>
+          <p>Gửi một lời chúc thật dễ thương đến cô nhé.</p>
+        </div>
+        <button class="button button-green" id="wish-open" type="button">Gửi lời chúc <span aria-hidden="true">↗</span></button>
+      </section>
+      <p class="footnote"><span aria-hidden="true">❄</span> Được góp nhặt bằng tất cả yêu thương <span aria-hidden="true">❄</span></p>
+    </main>
+
+    <dialog class="modal" id="wish-dialog">
+      <form class="modal-card" id="wish-form">
+        <button class="modal-close" type="button" data-close="wish-dialog" aria-label="Đóng">×</button>
+        <p class="eyebrow">MÓN QUÀ NHỎ CỦA BẠN</p>
+        <h2>Gửi lời thương</h2>
+        <p class="modal-subtitle">Một lời chúc chân thành sẽ làm ngày hôm nay thêm ấm áp.</p>
+        <label for="sender-name">Tên của bạn</label>
+        <input id="sender-name" name="sender" maxlength="40" placeholder="Ví dụ: Minh Anh" required />
+        <label for="wish-message">Lời chúc</label>
+        <textarea id="wish-message" name="message" rows="4" maxlength="500" placeholder="Chúc cô luôn vui vẻ, nhiều sức khỏe..." required></textarea>
+        <label class="upload-label" for="wish-photo">Thêm một tấm ảnh <span>(không bắt buộc)</span></label>
+        <input id="wish-photo" name="photo" type="file" accept="image/*" />
+        <div class="form-error" id="form-error" role="alert"></div>
+        <button class="button button-green button-full" type="submit">Đặt quà dưới cây <span aria-hidden="true">✦</span></button>
+      </form>
+    </dialog>
+
+    <dialog class="modal" id="message-dialog">
+      <article class="modal-card message-card">
+        <button class="modal-close" type="button" data-close="message-dialog" aria-label="Đóng">×</button>
+        <p class="eyebrow">MỞ MỘT MÓN QUÀ</p>
+        <h2 id="message-title">Lời chúc gửi cô</h2>
+        <div id="message-photo-wrap" class="message-photo-wrap"></div>
+        <blockquote id="message-body"></blockquote>
+        <p class="message-from">Thân gửi, <strong id="message-sender"></strong></p>
+        <div class="message-sparkle" aria-hidden="true">✦</div>
+      </article>
+    </dialog>
+
+    <dialog class="modal" id="admin-dialog">
+      <section class="modal-card admin-card">
+        <button class="modal-close" type="button" data-close="admin-dialog" aria-label="Đóng">×</button>
+        <p class="eyebrow">GÓC CỦA BAN TỔ CHỨC</p>
+        <h2>Quản lý lời chúc</h2>
+        <p class="admin-notice">Bản xem trước lưu dữ liệu trên trình duyệt này. Chưa có tài khoản hoặc đồng bộ Internet.</p>
+        <div class="invite-display" id="invite-code-display" hidden><span>Mã mời thành viên</span><strong id="active-invite-code"></strong></div>
+        <form id="teacher-form" class="teacher-form">
+          <label for="teacher-name">Tên hiển thị của giáo viên</label>
+          <div class="inline-field">
+            <input id="teacher-name" maxlength="60" required />
+            <button type="submit" class="button button-green">Lưu tên</button>
+          </div>
+        </form>
+        <div class="admin-list-heading">
+          <h3>Các món quà</h3>
+          <span id="wish-count"></span>
+        </div>
+        <div class="admin-wishes" id="admin-wishes"></div>
+        <button class="button button-quiet button-full" id="reset-demo" type="button">Khôi phục lời chúc mẫu</button>
+      </section>
+    </dialog>
+
+    <dialog class="modal" id="auth-dialog">
+      <section class="modal-card auth-card">
+        <button class="modal-close" type="button" data-close="auth-dialog" aria-label="Đóng">×</button>
+        <p class="eyebrow">TÀI KHOẢN CỦA BẠN</p>
+        <h2 id="auth-heading">Đăng nhập</h2>
+        <p class="modal-subtitle" id="auth-description">Đăng nhập để xem và gửi lời chúc trong sự kiện của lớp.</p>
+        <form id="auth-form">
+          <div class="auth-fields" id="signup-fields" hidden>
+            <label for="account-name">Tên hiển thị</label>
+            <input id="account-name" maxlength="60" autocomplete="name" placeholder="Tên của bạn" />
+          </div>
+          <label for="account-email">Email</label>
+          <input id="account-email" type="email" autocomplete="email" placeholder="ban@example.com" required />
+          <label for="account-password">Mật khẩu</label>
+          <input id="account-password" type="password" minlength="8" autocomplete="current-password" placeholder="Ít nhất 8 ký tự" required />
+          <div class="auth-fields" id="signup-extra" hidden>
+            <label for="account-type">Bạn muốn làm gì?</label>
+            <select id="account-type">
+              <option value="member">Tham gia bằng mã mời</option>
+              <option value="admin">Tạo sự kiện mới với tư cách admin</option>
+            </select>
+            <div id="invite-field">
+              <label for="invite-code">Mã mời của sự kiện</label>
+              <input id="invite-code" maxlength="20" autocomplete="off" placeholder="Nhập mã do admin chia sẻ" />
+            </div>
+            <div id="new-event-field" hidden>
+              <label for="new-teacher">Tên giáo viên</label>
+              <input id="new-teacher" maxlength="60" placeholder="Ví dụ: Cô Nguyễn Thu Hà" />
+            </div>
+          </div>
+          <div class="form-error" id="auth-error" role="alert"></div>
+          <button class="button button-green button-full" id="auth-submit" type="submit">Đăng nhập</button>
+        </form>
+        <p class="auth-switch" id="auth-switch">Chưa có tài khoản? <button type="button" id="auth-mode-toggle">Tạo tài khoản</button></p>
+        <p class="auth-config-note" id="auth-config-note" hidden>Để bật tài khoản qua Internet, hãy thêm URL project và khóa anon public vào <code>config.js</code>, sau đó chạy <code>supabase/schema.sql</code> trong SQL Editor.</p>
+      </section>
+    </dialog>
+
+    <dialog class="modal" id="event-dialog">
+      <section class="modal-card auth-card">
+        <p class="eyebrow">CHỈ CÒN MỘT BƯỚC</p>
+        <h2>Tham gia sự kiện</h2>
+        <p class="modal-subtitle">Tài khoản của bạn đã sẵn sàng. Tạo một sự kiện mới hoặc nhập mã admin gửi cho bạn.</p>
+        <form id="event-form">
+          <label for="event-action">Lựa chọn</label>
+          <select id="event-action">
+            <option value="join">Tham gia bằng mã mời</option>
+            <option value="create">Tạo sự kiện mới (Admin)</option>
+          </select>
+          <div id="event-invite-field">
+            <label for="event-invite-code">Mã mời</label>
+            <input id="event-invite-code" maxlength="20" autocomplete="off" placeholder="Nhập mã do admin chia sẻ" />
+          </div>
+          <div id="event-teacher-field" hidden>
+            <label for="event-teacher-name">Tên giáo viên</label>
+            <input id="event-teacher-name" maxlength="60" placeholder="Ví dụ: Cô Nguyễn Thu Hà" />
+          </div>
+          <div class="form-error" id="event-error" role="alert"></div>
+          <button class="button button-green button-full" type="submit">Tiếp tục</button>
+        </form>
+      </section>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,632 @@
+const STORAGE_KEY = "mua-qua-yeu-thuong-v1";
+const giftColors = ["#bd574c", "#d4ad61", "#476c55", "#a96f43", "#74845a", "#bd795c", "#597a70"];
+const sampleWishes = [
+  { id: "sample-1", sender: "Minh Anh", message: "Chúc cô luôn thật nhiều sức khỏe, niềm vui và mãi giữ nụ cười rạng rỡ trên môi. Cảm ơn cô vì đã luôn dịu dàng dìu dắt chúng em!", photo: "" },
+  { id: "sample-2", sender: "Tập thể lớp 12A", message: "Chúc cô có một ngày sinh nhật thật ấm áp và đáng nhớ. Chúng em thương cô nhiều lắm ạ!", photo: "" },
+  { id: "sample-3", sender: "Hoàng Nam", message: "Cảm ơn cô vì những bài học hay và những lời động viên. Chúc cô tuổi mới bình an, hạnh phúc và luôn tràn đầy năng lượng!", photo: "" },
+  { id: "sample-4", sender: "Thu Hà", message: "Mong mọi điều tốt đẹp nhất sẽ đến với cô. Chúc cô sinh nhật vui vẻ, luôn xinh đẹp và thành công ạ!", photo: "" },
+  { id: "sample-5", sender: "Gia Bảo", message: "Chúc cô ngày nào cũng vui như ngày sinh nhật. Cảm ơn cô đã biến lớp học thành nơi đầy ắp yêu thương!", photo: "" },
+];
+
+const $ = (selector) => document.querySelector(selector);
+const config = window.BIRTHDAY_SUPABASE || {};
+const onlineConfigured = Boolean(config.url && config.anonKey);
+const client = onlineConfigured && window.supabase
+  ? window.supabase.createClient(config.url, config.anonKey)
+  : null;
+const giftStage = $("#gift-stage");
+const toast = $("#toast");
+let toastTimer;
+let onlineMode = false;
+let currentUser = null;
+let currentEvent = null;
+let isAdmin = false;
+let realtimeChannel = null;
+let state = onlineConfigured
+  ? { teacher: "Cô giáo thân yêu", wishes: [] }
+  : readLocalState();
+
+function readLocalState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return { teacher: "Cô giáo thân yêu", wishes: sampleWishes.map((wish) => ({ ...wish })) };
+    const parsed = JSON.parse(saved);
+    if (typeof parsed.teacher !== "string" || !Array.isArray(parsed.wishes)) throw new Error("Dữ liệu không hợp lệ");
+    return parsed;
+  } catch (error) {
+    console.error("Không thể đọc dữ liệu lời chúc:", error);
+    return { teacher: "Cô giáo thân yêu", wishes: sampleWishes.map((wish) => ({ ...wish })) };
+  }
+}
+
+function saveLocalState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
+  } catch (error) {
+    console.error("Không thể lưu dữ liệu lời chúc:", error);
+    showToast("Không lưu được. Ảnh có thể quá lớn, hãy thử ảnh khác.");
+    return false;
+  }
+}
+
+function showToast(message) {
+  toast.textContent = message;
+  toast.classList.add("visible");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("visible"), 3200);
+}
+
+function shortName(name) {
+  const words = name.trim().split(/\s+/);
+  return words.length > 1 ? words[words.length - 1] : words[0];
+}
+
+function renderGifts() {
+  giftStage.replaceChildren();
+  state.wishes.forEach((wish, index) => {
+    const gift = document.createElement("button");
+    gift.type = "button";
+    gift.className = "gift";
+    gift.style.setProperty("--gift-color", giftColors[index % giftColors.length]);
+    gift.setAttribute("aria-label", `Mở lời chúc từ ${wish.sender}`);
+    const bow = document.createElement("span");
+    bow.className = "gift-bow";
+    bow.setAttribute("aria-hidden", "true");
+    const label = document.createElement("span");
+    label.className = "gift-label";
+    label.textContent = shortName(wish.sender);
+    gift.append(bow, label);
+    gift.addEventListener("click", () => openWish(wish));
+    giftStage.append(gift);
+  });
+}
+
+function renderAdmin() {
+  $("#teacher-name").value = state.teacher;
+  $("#wish-count").textContent = `${state.wishes.length} món quà`;
+  $("#invite-code-display").hidden = !onlineMode || !isAdmin;
+  $("#active-invite-code").textContent = currentEvent?.invite_code || "";
+  $("#reset-demo").hidden = onlineMode;
+  $("#teacher-form").querySelector("label").textContent = "Tên hiển thị của giáo viên";
+  $("#admin-dialog .admin-notice").textContent = onlineMode
+    ? "Tài khoản admin có thể cập nhật tên, thứ tự và nội dung lời chúc."
+    : "Bản xem trước lưu dữ liệu trên trình duyệt này. Chưa có tài khoản hoặc đồng bộ Internet.";
+  const list = $("#admin-wishes");
+  list.replaceChildren();
+  if (!state.wishes.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-list";
+    empty.textContent = "Chưa có lời chúc nào. Hãy mời mọi người gửi quà nhé!";
+    list.append(empty);
+    return;
+  }
+  state.wishes.forEach((wish, index) => {
+    const row = document.createElement("div");
+    row.className = "admin-row";
+    const thumb = wish.photo ? document.createElement("img") : document.createElement("span");
+    thumb.className = wish.photo ? "admin-thumb" : "admin-thumb admin-thumb-empty";
+    if (wish.photo) {
+      thumb.src = wish.photo;
+      thumb.alt = "";
+    } else {
+      thumb.textContent = "✦";
+    }
+    const copy = document.createElement("div");
+    copy.className = "admin-row-copy";
+    const sender = document.createElement("strong");
+    sender.textContent = wish.sender;
+    const message = document.createElement("span");
+    message.textContent = wish.message;
+    copy.append(sender, message);
+    const actions = document.createElement("div");
+    actions.className = "row-actions";
+    actions.append(
+      makeAction("↑", "Chuyển lên", index === 0, () => moveWish(index, -1)),
+      makeAction("↓", "Chuyển xuống", index === state.wishes.length - 1, () => moveWish(index, 1)),
+      makeAction("×", "Xóa lời chúc", false, () => deleteWish(wish.id), "delete-button"),
+    );
+    row.append(thumb, copy, actions);
+    list.append(row);
+  });
+}
+
+function makeAction(label, accessibleName, disabled, action, extraClass = "") {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.setAttribute("aria-label", accessibleName);
+  button.disabled = disabled;
+  if (extraClass) button.classList.add(extraClass);
+  button.addEventListener("click", action);
+  return button;
+}
+
+function openWish(wish) {
+  $("#message-title").textContent = `Gửi đến ${state.teacher}`;
+  $("#message-body").textContent = wish.message;
+  $("#message-sender").textContent = wish.sender;
+  const photoWrap = $("#message-photo-wrap");
+  photoWrap.replaceChildren();
+  if (wish.photo) {
+    const image = document.createElement("img");
+    image.src = wish.photo;
+    image.alt = `Ảnh được gửi bởi ${wish.sender}`;
+    photoWrap.append(image);
+  }
+  $("#message-dialog").showModal();
+}
+
+async function moveWish(index, offset) {
+  const target = index + offset;
+  if (target < 0 || target >= state.wishes.length) return;
+  if (onlineMode) {
+    const { error } = await client.rpc("move_event_wish", {
+      wish_uuid: state.wishes[index].id,
+      target_position: target,
+    });
+    if (error) {
+      console.error("Không thể sắp xếp lời chúc:", error);
+      showToast("Không thể đổi thứ tự. Vui lòng thử lại.");
+      return;
+    }
+    await loadWishes();
+    renderAll();
+    return;
+  }
+  [state.wishes[index], state.wishes[target]] = [state.wishes[target], state.wishes[index]];
+  if (saveLocalState()) {
+    renderAll();
+  } else {
+    [state.wishes[index], state.wishes[target]] = [state.wishes[target], state.wishes[index]];
+  }
+}
+
+async function deleteWish(id) {
+  if (onlineMode) {
+    const wish = state.wishes.find((item) => item.id === id);
+    const { data: photoPath, error } = await client.rpc("delete_event_wish", { wish_uuid: id });
+    if (error) {
+      console.error("Không thể xóa lời chúc:", error);
+      showToast("Không thể xóa lời chúc. Vui lòng thử lại.");
+      return;
+    }
+    if (photoPath || wish?.photo_path) {
+      const { error: photoError } = await client.storage.from("birthday-photos").remove([photoPath || wish.photo_path]);
+      if (photoError) console.error("Không thể xóa ảnh của lời chúc:", photoError);
+    }
+    await loadWishes();
+    renderAll();
+    showToast("Đã xóa lời chúc.");
+    return;
+  }
+  const previous = state.wishes;
+  state.wishes = previous.filter((wish) => wish.id !== id);
+  if (saveLocalState()) {
+    renderAll();
+    showToast("Đã xóa lời chúc.");
+  } else {
+    state.wishes = previous;
+  }
+}
+
+function renderAll() {
+  $("#teacher-heading").textContent = state.teacher;
+  $("#demo-banner").hidden = onlineConfigured;
+  $("#admin-open").hidden = onlineConfigured && (!onlineMode || !isAdmin);
+  $("#logout-button").hidden = !onlineMode || !currentUser;
+  $("#account-open").hidden = onlineMode && Boolean(currentUser);
+  renderGifts();
+  renderAdmin();
+}
+
+function resizeImage(file) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const scale = Math.min(1, 900 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext("2d");
+      if (!context) {
+        reject(new Error("Trình duyệt không thể xử lý ảnh này."));
+        return;
+      }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", 0.72));
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Không thể đọc ảnh này. Hãy thử chọn ảnh khác."));
+    };
+    image.src = objectUrl;
+  });
+}
+
+async function loadWishes() {
+  const { data, error } = await client.from("wishes")
+    .select("id,event_id,author_id,sender,message,photo_path,position,created_at")
+    .eq("event_id", currentEvent.id)
+    .order("position", { ascending: true })
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  state.wishes = await Promise.all(data.map(async (wish) => {
+    let photo = "";
+    if (wish.photo_path) {
+      const { data: signed, error: signedError } = await client.storage
+        .from("birthday-photos").createSignedUrl(wish.photo_path, 3600);
+      if (signedError) console.error("Không thể tạo liên kết xem ảnh:", signedError);
+      else photo = signed.signedUrl;
+    }
+    return { ...wish, sender: wish.sender, photo };
+  }));
+}
+
+async function attachEvent(event, admin) {
+  currentEvent = event;
+  isAdmin = admin;
+  onlineMode = true;
+  state.teacher = event.teacher_name;
+  await loadWishes();
+  if (realtimeChannel) await client.removeChannel(realtimeChannel);
+  realtimeChannel = client.channel(`event-${event.id}`)
+    .on("postgres_changes", { event: "*", schema: "public", table: "wishes", filter: `event_id=eq.${event.id}` }, async () => {
+      try {
+        await loadWishes();
+        renderAll();
+      } catch (error) {
+        console.error("Không thể đồng bộ lời chúc mới:", error);
+        showToast("Không thể tải lời chúc mới.");
+      }
+    })
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "events", filter: `id=eq.${event.id}` }, async (payload) => {
+      state.teacher = payload.new.teacher_name;
+      currentEvent = { ...currentEvent, ...payload.new };
+      renderAll();
+    })
+    .subscribe();
+  renderAll();
+}
+
+async function findUserEvent() {
+  const { data: owned, error: ownedError } = await client.from("events")
+    .select("id,admin_id,teacher_name,invite_code")
+    .eq("admin_id", currentUser.id)
+    .maybeSingle();
+  if (ownedError) throw ownedError;
+  if (owned) return attachEvent(owned, true);
+
+  const { data: membership, error: membershipError } = await client.from("event_members")
+    .select("event_id,events(id,admin_id,teacher_name,invite_code)")
+    .eq("user_id", currentUser.id)
+    .maybeSingle();
+  if (membershipError) throw membershipError;
+  if (membership?.events) return attachEvent(membership.events, false);
+
+  const pending = sessionStorage.getItem("birthday-pending-onboarding");
+  if (pending) {
+    sessionStorage.removeItem("birthday-pending-onboarding");
+    await completeOnboarding(JSON.parse(pending));
+  } else {
+    $("#event-dialog").showModal();
+  }
+}
+
+async function acceptSession(session) {
+  currentUser = session.user;
+  $("#auth-dialog").close();
+  try {
+    await findUserEvent();
+  } catch (error) {
+    console.error("Không thể tải sự kiện của tài khoản:", error);
+    showToast("Không thể tải sự kiện. Hãy kiểm tra cấu hình Supabase và SQL schema.");
+  }
+}
+
+async function completeOnboarding(details) {
+  if (details.type === "admin") {
+    const code = crypto.randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase();
+    const { data, error } = await client.from("events").insert({
+      admin_id: currentUser.id,
+      teacher_name: details.teacher.trim(),
+      invite_code: code,
+    }).select("id,admin_id,teacher_name,invite_code").single();
+    if (error) throw error;
+    $("#event-dialog").close();
+    await attachEvent(data, true);
+    showToast(`Đã tạo sự kiện. Mã mời: ${data.invite_code}`);
+    return;
+  }
+  const { data: eventId, error } = await client.rpc("join_event_by_code", {
+    invite_code_input: details.code.trim(),
+  });
+  if (error) throw error;
+  const { data: event, error: eventError } = await client.from("events")
+    .select("id,admin_id,teacher_name,invite_code").eq("id", eventId).single();
+  if (eventError) throw eventError;
+  $("#event-dialog").close();
+  await attachEvent(event, false);
+  showToast("Bạn đã tham gia sự kiện!");
+}
+
+function openAuth(mode = "login") {
+  setAuthMode(mode);
+  $("#auth-dialog").showModal();
+}
+
+function setAuthMode(mode) {
+  const registering = mode === "signup";
+  $("#signup-fields").hidden = !registering;
+  $("#signup-extra").hidden = !registering;
+  $("#auth-heading").textContent = registering ? "Tạo tài khoản" : "Đăng nhập";
+  $("#auth-description").textContent = registering
+    ? "Tạo tài khoản thành viên hoặc đăng ký tài khoản admin cho sự kiện mới."
+    : "Đăng nhập để xem và gửi lời chúc trong sự kiện của lớp.";
+  $("#auth-submit").textContent = registering ? "Tạo tài khoản" : "Đăng nhập";
+  $("#auth-switch").hidden = registering;
+  $("#account-name").required = registering;
+  $("#invite-code").required = registering && $("#account-type").value === "member";
+  $("#new-teacher").required = registering && $("#account-type").value === "admin";
+  $("#auth-config-note").hidden = !onlineConfigured;
+}
+
+function toggleAuthFields() {
+  const adminSignup = $("#account-type").value === "admin";
+  $("#invite-field").hidden = adminSignup;
+  $("#new-event-field").hidden = !adminSignup;
+  $("#invite-code").required = !adminSignup;
+  $("#new-teacher").required = adminSignup;
+}
+
+function toggleEventFields() {
+  const creating = $("#event-action").value === "create";
+  $("#event-invite-field").hidden = creating;
+  $("#event-teacher-field").hidden = !creating;
+  $("#event-invite-code").required = !creating;
+  $("#event-teacher-name").required = creating;
+}
+
+$("#wish-open").addEventListener("click", () => {
+  if (onlineConfigured && !currentUser) return openAuth();
+  if (onlineConfigured && !currentEvent) return $("#event-dialog").showModal();
+  $("#wish-dialog").showModal();
+});
+$("#account-open").addEventListener("click", () => {
+  if (!client) {
+    $("#auth-config-note").hidden = false;
+    openAuth();
+    return;
+  }
+  openAuth();
+});
+$("#admin-open").addEventListener("click", () => {
+  renderAdmin();
+  $("#admin-dialog").showModal();
+});
+$("#auth-mode-toggle").addEventListener("click", () => setAuthMode("signup"));
+$("#account-type").addEventListener("change", toggleAuthFields);
+$("#event-action").addEventListener("change", toggleEventFields);
+document.querySelectorAll("[data-close]").forEach((button) => {
+  button.addEventListener("click", () => document.getElementById(button.dataset.close).close());
+});
+document.querySelectorAll(".modal").forEach((dialog) => {
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+});
+
+$("#auth-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const errorBox = $("#auth-error");
+  const button = $("#auth-submit");
+  errorBox.textContent = "";
+  if (!client) {
+    errorBox.textContent = onlineConfigured
+      ? "Thư viện Supabase chưa tải được. Kiểm tra kết nối Internet rồi tải lại trang."
+      : "Cần cấu hình Supabase trước. Hãy điền URL và anon key trong config.js, rồi chạy supabase/schema.sql.";
+    return;
+  }
+  button.disabled = true;
+  try {
+    const email = $("#account-email").value.trim();
+    const password = $("#account-password").value;
+    const registering = !$("#signup-extra").hidden;
+    if (registering) {
+      const type = $("#account-type").value;
+      const details = type === "admin"
+        ? { type, teacher: $("#new-teacher").value.trim() }
+        : { type, code: $("#invite-code").value.trim() };
+      if (type === "admin" && !details.teacher) throw new Error("Vui lòng nhập tên giáo viên.");
+      if (type === "member" && !details.code) throw new Error("Vui lòng nhập mã mời.");
+      const { data, error } = await client.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { display_name: $("#account-name").value.trim() },
+          emailRedirectTo: `${window.location.origin}${window.location.pathname}`,
+        },
+      });
+      if (error) throw error;
+      sessionStorage.setItem("birthday-pending-onboarding", JSON.stringify(details));
+      if (!data.session) {
+        errorBox.textContent = "Tài khoản đã tạo. Hãy xác nhận email, sau đó đăng nhập để hoàn tất tham gia sự kiện.";
+        return;
+      }
+      await acceptSession(data.session);
+    } else {
+      const { data, error } = await client.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      await acceptSession(data.session);
+    }
+  } catch (error) {
+    console.error("Lỗi xác thực tài khoản:", error);
+    errorBox.textContent = error.message || "Không thể hoàn tất thao tác tài khoản.";
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#event-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const errorBox = $("#event-error");
+  errorBox.textContent = "";
+  try {
+    const creating = $("#event-action").value === "create";
+    const details = creating
+      ? { type: "admin", teacher: $("#event-teacher-name").value.trim() }
+      : { type: "member", code: $("#event-invite-code").value.trim() };
+    await completeOnboarding(details);
+  } catch (error) {
+    console.error("Không thể tham gia hoặc tạo sự kiện:", error);
+    errorBox.textContent = error.message || "Không thể hoàn tất. Hãy kiểm tra mã mời và thử lại.";
+  }
+});
+
+$("#logout-button").addEventListener("click", async () => {
+  const { error } = await client.auth.signOut();
+  if (error) {
+    console.error("Không thể đăng xuất:", error);
+    showToast("Không thể đăng xuất. Vui lòng thử lại.");
+    return;
+  }
+  if (realtimeChannel) await client.removeChannel(realtimeChannel);
+  realtimeChannel = null;
+  currentUser = null;
+  currentEvent = null;
+  isAdmin = false;
+  state = { teacher: "Cô giáo thân yêu", wishes: [] };
+  renderAll();
+  showToast("Đã đăng xuất.");
+});
+
+$("#wish-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const errorBox = $("#form-error");
+  const submitButton = form.querySelector('button[type="submit"]');
+  errorBox.textContent = "";
+  submitButton.disabled = true;
+  let uploadedPath = "";
+  try {
+    const file = $("#wish-photo").files[0];
+    if (file && !file.type.startsWith("image/")) throw new Error("Vui lòng chọn một tệp hình ảnh.");
+    if (file && file.size > 8 * 1024 * 1024) throw new Error("Ảnh cần nhỏ hơn 8 MB.");
+    const photo = file ? await resizeImage(file) : "";
+    const wish = {
+      sender: $("#sender-name").value.trim(),
+      message: $("#wish-message").value.trim(),
+      photo,
+    };
+    if (!wish.sender || !wish.message) throw new Error("Vui lòng nhập tên và lời chúc.");
+    if (onlineConfigured && (!currentUser || !currentEvent)) {
+      throw new Error("Hãy đăng nhập và tham gia một sự kiện trước khi gửi lời chúc.");
+    }
+
+    if (onlineMode) {
+      if (photo) {
+        const blob = await (await fetch(photo)).blob();
+        uploadedPath = `${currentEvent.id}/${currentUser.id}/${crypto.randomUUID()}.jpg`;
+        const { error: uploadError } = await client.storage.from("birthday-photos")
+          .upload(uploadedPath, blob, { contentType: "image/jpeg", upsert: false });
+        if (uploadError) throw uploadError;
+      }
+      const { error } = await client.from("wishes").insert({
+        event_id: currentEvent.id,
+        author_id: currentUser.id,
+        sender: wish.sender,
+        message: wish.message,
+        photo_path: uploadedPath || null,
+        position: state.wishes.length,
+      });
+      if (error) throw error;
+      await loadWishes();
+    } else {
+      wish.id = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+      state.wishes.push(wish);
+      if (!saveLocalState()) {
+        state.wishes.pop();
+        throw new Error("Bộ nhớ trình duyệt đã đầy. Hãy thử gửi lời chúc không kèm ảnh.");
+      }
+    }
+    renderAll();
+    form.reset();
+    $("#wish-dialog").close();
+    showToast("Món quà đã được đặt dưới cây thông!");
+  } catch (error) {
+    console.error("Không thể gửi lời chúc:", error);
+    if (uploadedPath && client) {
+      const { error: cleanupError } = await client.storage.from("birthday-photos").remove([uploadedPath]);
+      if (cleanupError) console.error("Không thể dọn ảnh tải lên chưa được gắn với lời chúc:", cleanupError);
+    }
+    errorBox.textContent = error.message || "Không thể gửi lời chúc. Vui lòng thử lại.";
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+$("#teacher-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const teacher = $("#teacher-name").value.trim();
+  if (!teacher) return;
+  const previous = state.teacher;
+  state.teacher = teacher;
+  if (onlineMode) {
+    const { error } = await client.from("events").update({ teacher_name: teacher }).eq("id", currentEvent.id);
+    if (error) {
+      state.teacher = previous;
+      renderAll();
+      console.error("Không thể cập nhật tên giáo viên:", error);
+      showToast("Không thể lưu tên giáo viên. Vui lòng thử lại.");
+      return;
+    }
+    currentEvent.teacher_name = teacher;
+  } else if (!saveLocalState()) {
+    state.teacher = previous;
+    renderAll();
+    return;
+  }
+  renderAll();
+  showToast("Đã cập nhật tên giáo viên.");
+});
+
+$("#reset-demo").addEventListener("click", () => {
+  const previous = state.wishes;
+  state.wishes = sampleWishes.map((wish) => ({ ...wish }));
+  if (saveLocalState()) {
+    renderAll();
+    showToast("Đã khôi phục các lời chúc mẫu.");
+  } else {
+    state.wishes = previous;
+  }
+});
+
+async function initializeOnline() {
+  if (!client) {
+    renderAll();
+    if (onlineConfigured) showToast("Không tải được thư viện Supabase. Kiểm tra kết nối Internet.");
+    return;
+  }
+  try {
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
+    if (data.session) {
+      onlineMode = true;
+      currentUser = data.session.user;
+      $("#demo-banner").hidden = true;
+      await findUserEvent();
+    }
+  } catch (error) {
+    console.error("Không thể khôi phục phiên đăng nhập:", error);
+    showToast("Không thể kết nối Supabase. Kiểm tra cấu hình và thử tải lại.");
+  }
+  renderAll();
+}
+
+$("#account-type").value = "member";
+toggleAuthFields();
+toggleEventFields();
+renderAll();
+initializeOnline();

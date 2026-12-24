@@ -1,0 +1,33 @@
+# Mùa quà yêu thương
+
+Trang sinh nhật tương tác cho giáo viên. Có thể chạy ở chế độ xem trước lưu trên trình duyệt, hoặc nối Supabase để dùng tài khoản, mã mời, lời chúc và ảnh được chia sẻ qua Internet.
+
+## Website công khai
+
+Trang được lưu trữ qua GitHub Pages tại https://chuyenpahm.github.io/birthday-teacher-web/. Các thay đổi trên nhánh `main` sẽ tự động triển khai bằng GitHub Actions.
+
+## Chạy bản xem trước
+
+Mở `index.html` trong trình duyệt. Để tránh giới hạn khi trình duyệt mở file trực tiếp, có thể chạy máy chủ tĩnh:
+
+```sh
+python3 -m http.server 8000
+```
+
+Sau đó mở `http://localhost:8000`.
+
+## Backend Supabase đã cấu hình
+
+Project `birthday-teacher` ở Singapore đã được tạo, schema trong `supabase/schema.sql` đã áp dụng, và `config.js` đã được điền bằng URL project cùng publishable key. Publishable key được thiết kế để dùng ở trình duyệt; không đưa `service_role` key vào website.
+
+Để chạy website trên máy:
+
+```sh
+python3 -m http.server 8000
+```
+
+Sau đó mở `http://localhost:8000`. Trước khi dùng đăng ký/xác nhận email, vào **Authentication → URL Configuration** của project Supabase, đặt **Site URL** thành `https://chuyenpahm.github.io/birthday-teacher-web/` và thêm URL đó vào danh sách **Redirect URLs**. Công cụ quản trị hiện tại không cho phép chỉnh Auth URL Configuration, nên bước này cần thực hiện trong Supabase Dashboard.
+
+Người tạo sự kiện đăng ký tài khoản với lựa chọn Admin, nhập tên giáo viên và chia sẻ mã mời được tạo. Thành viên đăng ký bằng mã đó. Thành viên có thể gửi lời chúc và ảnh; admin có thể đổi tên giáo viên, sắp xếp hoặc xóa lời chúc. Nếu email confirmation được bật, người dùng cần xác nhận email trước khi đăng nhập.
+
+Schema bật Row Level Security cho dữ liệu và ảnh; thành viên chỉ đọc lời chúc thuộc sự kiện đã tham gia. Ảnh nằm trong bucket riêng tư và dùng URL ký hạn một giờ. Cần cấu hình Supabase và triển khai trang để có đồng bộ thực sự giữa thiết bị; bản xem trước không có tài khoản giữ dữ liệu riêng trong trình duyệt.
