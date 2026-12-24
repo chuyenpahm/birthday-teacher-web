@@ -16,6 +16,10 @@ python3 -m http.server 8000
 
 Sau đó mở `http://localhost:8000`.
 
+## Cây thông 3D
+
+Mô hình cây thông được lưu tại `assets/models/christmas-tree.glb`. Three.js và OrbitControls được tải từ jsDelivr, vì vậy trình duyệt cần kết nối Internet để hiển thị mô hình. Có thể kéo hoặc vuốt để xoay quanh cây, dùng cuộn/thu phóng để chọn quà, hoặc nhấn **Xoay 360°**. Các nút quà hỗ trợ bàn phím; nếu trình duyệt không tải được mô hình 3D, danh sách quà vẫn dùng được.
+
 ## Backend Supabase đã cấu hình
 
 Project `birthday-teacher` ở Singapore đã được tạo, schema trong `supabase/schema.sql` đã áp dụng, và `config.js` đã được điền bằng URL project cùng publishable key. Publishable key được thiết kế để dùng ở trình duyệt; không đưa `service_role` key vào website.

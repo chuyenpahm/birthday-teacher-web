@@ -8,7 +8,15 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=tree-gifts" />
+    <link rel="stylesheet" href="style.css?v=tree-orbit-v15" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+        }
+      }
+    </script>
   </head>
   <body>
     <div class="snow snow-one" aria-hidden="true"></div>
@@ -37,13 +45,22 @@
       </section>
 
       <section class="scene" aria-label="Cây thông và những hộp quà lời chúc">
+        <div class="tree3d-viewer" id="tree3d-viewer" aria-label="Mô hình cây thông 3D tương tác"></div>
+        <div class="tree3d-controls">
+          <p class="tree3d-status" id="tree3d-status" role="status" aria-live="polite">Đang tải mô hình cây thông 3D...</p>
+          <button class="button button-green tree3d-rotate" id="tree3d-rotate" type="button" aria-pressed="false" disabled>
+            Xoay 360°
+          </button>
+        </div>
         <div class="tree-glow" aria-hidden="true"></div>
-        <div class="tree" role="group" aria-label="Cây thông với hộp quà treo">
+        <div class="tree" role="img" aria-label="Cây thông xanh 3D trong chậu trang trí">
           <div class="tree-star">✦</div>
           <div class="tree-layer layer-one"></div>
           <div class="tree-layer layer-two"></div>
           <div class="tree-layer layer-three"></div>
           <div class="tree-trunk"></div>
+          <div class="tree-pot"></div>
+          <div class="tree-pot-rim"></div>
           <div class="tree-lights lights-one"></div>
           <div class="tree-lights lights-two"></div>
           <div class="tree-lights lights-three"></div>
@@ -51,9 +68,8 @@
           <i class="ornament ornament-c"></i><i class="ornament ornament-d"></i>
           <i class="ornament ornament-e"></i><i class="ornament ornament-f"></i>
           <i class="ornament ornament-g"></i><i class="ornament ornament-h"></i>
-          <div class="tree-gift-stage" id="tree-gift-stage" role="group" aria-label="Hộp quà treo trên cây"></div>
         </div>
-        <div class="gift-stage" id="gift-stage" role="group" aria-label="Hộp quà đặt dưới gốc cây" aria-live="polite"></div>
+        <div class="gift-stage" id="gift-stage" role="group" aria-label="Các hộp quà 3D quanh cây thông"></div>
         <div class="snow-ground" aria-hidden="true"></div>
       </section>
 
@@ -237,6 +253,7 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
-    <script src="app.js?v=tree-gifts"></script>
+    <script type="module" id="tree3d-module" src="tree3d.js?v=tree-orbit-v15"></script>
+    <script src="app.js?v=tree-orbit-v15"></script>
   </body>
 </html>

@@ -1,21 +1,10 @@
 const STORAGE_KEY = "mua-qua-yeu-thuong-v1";
-const giftColors = ["#bd574c", "#d4ad61", "#476c55", "#a96f43", "#74845a", "#bd795c", "#597a70"];
 const sampleWishes = [
   { id: "sample-1", sender: "Minh Anh", message: "Chúc cô luôn thật nhiều sức khỏe, niềm vui và mãi giữ nụ cười rạng rỡ trên môi. Cảm ơn cô vì đã luôn dịu dàng dìu dắt chúng em!", photo: "" },
   { id: "sample-2", sender: "Tập thể lớp 12A", message: "Chúc cô có một ngày sinh nhật thật ấm áp và đáng nhớ. Chúng em thương cô nhiều lắm ạ!", photo: "" },
   { id: "sample-3", sender: "Hoàng Nam", message: "Cảm ơn cô vì những bài học hay và những lời động viên. Chúc cô tuổi mới bình an, hạnh phúc và luôn tràn đầy năng lượng!", photo: "" },
   { id: "sample-4", sender: "Thu Hà", message: "Mong mọi điều tốt đẹp nhất sẽ đến với cô. Chúc cô sinh nhật vui vẻ, luôn xinh đẹp và thành công ạ!", photo: "" },
   { id: "sample-5", sender: "Gia Bảo", message: "Chúc cô ngày nào cũng vui như ngày sinh nhật. Cảm ơn cô đã biến lớp học thành nơi đầy ắp yêu thương!", photo: "" },
-];
-const hangingGiftSpots = [
-  { left: 28, top: 55 },
-  { left: 67, top: 49 },
-  { left: 48, top: 65 },
-  { left: 75, top: 72 },
-  { left: 21, top: 72 },
-  { left: 42, top: 40 },
-  { left: 60, top: 78 },
-  { left: 35, top: 81 },
 ];
 
 const $ = (selector) => document.querySelector(selector);
@@ -25,7 +14,6 @@ const client = onlineConfigured && window.supabase
   ? window.supabase.createClient(config.url, config.anonKey)
   : null;
 const giftStage = $("#gift-stage");
-const treeGiftStage = $("#tree-gift-stage");
 const toast = $("#toast");
 let toastTimer;
 let onlineMode = false;
@@ -75,40 +63,18 @@ function showToast(message) {
   toastTimer = setTimeout(() => toast.classList.remove("visible"), 3200);
 }
 
-function shortName(name) {
-  const words = name.trim().split(/\s+/);
-  return words.length > 1 ? words[words.length - 1] : words[0];
-}
-
 function renderGifts() {
   giftStage.replaceChildren();
-  treeGiftStage.replaceChildren();
-  let hangingIndex = 0;
   state.wishes.forEach((wish, index) => {
-    const gift = document.createElement("button");
-    gift.type = "button";
-    gift.className = "gift";
-    gift.style.setProperty("--gift-color", giftColors[index % giftColors.length]);
-    gift.setAttribute("aria-label", `Mở lời chúc từ ${wish.sender}`);
-    const bow = document.createElement("span");
-    bow.className = "gift-bow";
-    bow.setAttribute("aria-hidden", "true");
-    const label = document.createElement("span");
-    label.className = "gift-label";
-    label.textContent = shortName(wish.sender);
-    gift.append(bow, label);
-    gift.addEventListener("click", () => openWish(wish));
-    if (state.wishes.length > 1 && index % 2 === 1 && hangingIndex < hangingGiftSpots.length) {
-      const spot = hangingGiftSpots[hangingIndex];
-      gift.classList.add("gift-on-tree");
-      gift.style.left = `${spot.left}%`;
-      gift.style.top = `${spot.top}%`;
-      treeGiftStage.append(gift);
-      hangingIndex += 1;
-    } else {
-      giftStage.append(gift);
-    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "gift-accessibility-button";
+    button.textContent = `Mở món quà ${index + 1}`;
+    button.setAttribute("aria-label", `Mở món quà ${index + 1}`);
+    button.addEventListener("click", () => openWish(wish));
+    giftStage.append(button);
   });
+  window.dispatchEvent(new CustomEvent("birthday-wishes-changed", { detail: state.wishes }));
 }
 
 function renderAdmin() {
@@ -907,6 +873,14 @@ async function initializeOnline() {
 }
 
 $("#account-type").value = "member";
+window.addEventListener("birthday-tree3d-ready", () => {
+  window.dispatchEvent(new CustomEvent("birthday-wishes-changed", { detail: state.wishes }));
+});
+$("#tree3d-module").addEventListener("error", () => {
+  $(".scene").classList.add("tree3d-error");
+  $("#tree3d-status").textContent = "Không tải được trình phát 3D. Bạn vẫn có thể mở quà từ danh sách.";
+  $("#tree3d-rotate").disabled = true;
+});
 toggleAuthFields();
 toggleEventFields();
 renderAll();
