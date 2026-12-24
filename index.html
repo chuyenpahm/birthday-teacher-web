@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=teacher-admin-wish" />
+    <link rel="stylesheet" href="style.css?v=tree-gifts" />
   </head>
   <body>
     <div class="snow snow-one" aria-hidden="true"></div>
@@ -38,7 +38,7 @@
 
       <section class="scene" aria-label="Cây thông và những hộp quà lời chúc">
         <div class="tree-glow" aria-hidden="true"></div>
-        <div class="tree" aria-hidden="true">
+        <div class="tree" role="group" aria-label="Cây thông với hộp quà treo">
           <div class="tree-star">✦</div>
           <div class="tree-layer layer-one"></div>
           <div class="tree-layer layer-two"></div>
@@ -51,8 +51,9 @@
           <i class="ornament ornament-c"></i><i class="ornament ornament-d"></i>
           <i class="ornament ornament-e"></i><i class="ornament ornament-f"></i>
           <i class="ornament ornament-g"></i><i class="ornament ornament-h"></i>
+          <div class="tree-gift-stage" id="tree-gift-stage" role="group" aria-label="Hộp quà treo trên cây"></div>
         </div>
-        <div class="gift-stage" id="gift-stage" aria-live="polite"></div>
+        <div class="gift-stage" id="gift-stage" role="group" aria-label="Hộp quà đặt dưới gốc cây" aria-live="polite"></div>
         <div class="snow-ground" aria-hidden="true"></div>
       </section>
 
@@ -236,6 +237,6 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
-    <script src="app.js?v=teacher-admin-wish"></script>
+    <script src="app.js?v=tree-gifts"></script>
   </body>
 </html>

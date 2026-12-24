@@ -7,6 +7,16 @@ const sampleWishes = [
   { id: "sample-4", sender: "Thu Hà", message: "Mong mọi điều tốt đẹp nhất sẽ đến với cô. Chúc cô sinh nhật vui vẻ, luôn xinh đẹp và thành công ạ!", photo: "" },
   { id: "sample-5", sender: "Gia Bảo", message: "Chúc cô ngày nào cũng vui như ngày sinh nhật. Cảm ơn cô đã biến lớp học thành nơi đầy ắp yêu thương!", photo: "" },
 ];
+const hangingGiftSpots = [
+  { left: 28, top: 55 },
+  { left: 67, top: 49 },
+  { left: 48, top: 65 },
+  { left: 75, top: 72 },
+  { left: 21, top: 72 },
+  { left: 42, top: 40 },
+  { left: 60, top: 78 },
+  { left: 35, top: 81 },
+];
 
 const $ = (selector) => document.querySelector(selector);
 const config = window.BIRTHDAY_SUPABASE || {};
@@ -15,6 +25,7 @@ const client = onlineConfigured && window.supabase
   ? window.supabase.createClient(config.url, config.anonKey)
   : null;
 const giftStage = $("#gift-stage");
+const treeGiftStage = $("#tree-gift-stage");
 const toast = $("#toast");
 let toastTimer;
 let onlineMode = false;
@@ -71,6 +82,8 @@ function shortName(name) {
 
 function renderGifts() {
   giftStage.replaceChildren();
+  treeGiftStage.replaceChildren();
+  let hangingIndex = 0;
   state.wishes.forEach((wish, index) => {
     const gift = document.createElement("button");
     gift.type = "button";
@@ -85,7 +98,16 @@ function renderGifts() {
     label.textContent = shortName(wish.sender);
     gift.append(bow, label);
     gift.addEventListener("click", () => openWish(wish));
-    giftStage.append(gift);
+    if (state.wishes.length > 1 && index % 2 === 1 && hangingIndex < hangingGiftSpots.length) {
+      const spot = hangingGiftSpots[hangingIndex];
+      gift.classList.add("gift-on-tree");
+      gift.style.left = `${spot.left}%`;
+      gift.style.top = `${spot.top}%`;
+      treeGiftStage.append(gift);
+      hangingIndex += 1;
+    } else {
+      giftStage.append(gift);
+    }
   });
 }
 
