@@ -32,6 +32,7 @@ let teacherStorySlideDuration = 15000;
 let teacherStoryTimer = null;
 let teacherStoryProgressTimer = null;
 let realtimeChannel = null;
+let editingWishId = null;
 let state = onlineConfigured
   ? { teacher: "Cô giáo thân yêu", wishes: [] }
   : readLocalState();
@@ -178,6 +179,13 @@ function openWish(wish, teacherName = state.teacher) {
   $("#message-title").textContent = `Gửi đến ${teacherName}`;
   $("#message-body").textContent = wish.message;
   $("#message-sender").textContent = wish.sender;
+  const canEdit = canEditWish(wish);
+  const ownerActions = $("#message-owner-actions");
+  ownerActions.hidden = !canEdit;
+  if (canEdit) {
+    $("#message-edit").dataset.wishId = wish.id;
+    $("#message-delete").dataset.wishId = wish.id;
+  }
   const photoWrap = $("#message-photo-wrap");
   photoWrap.replaceChildren();
   const photo = wish.photo || wish.photo_url;
@@ -188,6 +196,55 @@ function openWish(wish, teacherName = state.teacher) {
     photoWrap.append(image);
   }
   $("#message-dialog").showModal();
+}
+
+function canEditWish(wish) {
+  return Boolean(
+    wish
+    && onlineMode
+    && currentUser
+    && currentEvent
+    && !teacherTreeMode
+    && wish.author_id === currentUser.id,
+  );
+}
+
+function startWishEdit(id) {
+  const wish = state.wishes.find((item) => item.id === id);
+  if (!canEditWish(wish)) {
+    showToast("Bạn chỉ có thể chỉnh sửa lời chúc của mình.");
+    return;
+  }
+  editingWishId = wish.id;
+  const form = $("#wish-form");
+  form.querySelector('[name="sender"]').value = wish.sender;
+  form.querySelector('[name="message"]').value = wish.message;
+  form.querySelector('[name="photo"]').value = "";
+  form.querySelector(".gift-position-fieldset").hidden = true;
+  $("#wish-form h2").textContent = "Chỉnh sửa lời chúc";
+  $("#wish-form .modal-subtitle").textContent = "Cập nhật tên, lời chúc hoặc ảnh của bạn.";
+  $("#wish-photo-hint").hidden = !wish.photo_path;
+  $("#wish-photo-hint").textContent = wish.photo_path
+    ? "Chọn ảnh mới để thay thế ảnh hiện tại, hoặc để trống để giữ nguyên."
+    : "Thêm ảnh mới nếu bạn muốn.";
+  $("#wish-photo-remove-option").hidden = !wish.photo_path;
+  $("#wish-photo-remove").checked = false;
+  form.querySelector('button[type="submit"]').textContent = "Lưu thay đổi";
+  $("#message-dialog").close();
+  $("#wish-dialog").showModal();
+}
+
+function resetWishEditor() {
+  editingWishId = null;
+  const form = $("#wish-form");
+  form.reset();
+  form.querySelector(".gift-position-fieldset").hidden = false;
+  $("#wish-form h2").textContent = "Gửi lời thương";
+  $("#wish-form .modal-subtitle").textContent = "Một lời chúc chân thành sẽ làm ngày hôm nay thêm ấm áp.";
+  $("#form-error").textContent = "";
+  $("#wish-photo-hint").hidden = true;
+  $("#wish-photo-remove-option").hidden = true;
+  form.querySelector('button[type="submit"]').innerHTML = 'Đặt quà dưới cây <span aria-hidden="true">✦</span>';
 }
 
 function showTeacherGiftTree() {
@@ -399,6 +456,10 @@ async function moveWish(index, offset) {
 async function deleteWish(id) {
   if (onlineMode) {
     const wish = state.wishes.find((item) => item.id === id);
+    if (!isAdmin && !canEditWish(wish)) {
+      showToast("Bạn chỉ có thể xóa lời chúc của mình.");
+      return;
+    }
     const { data: photoPath, error } = await client.rpc("delete_event_wish", { wish_uuid: id });
     if (error) {
       console.error("Không thể xóa lời chúc:", error);
@@ -687,7 +748,17 @@ function toggleEventFields() {
 $("#wish-open").addEventListener("click", () => {
   if (onlineConfigured && !currentUser) return openAuth();
   if (onlineConfigured && !currentEvent) return $("#event-dialog").showModal();
+  resetWishEditor();
   $("#wish-dialog").showModal();
+});
+$("#wish-dialog").addEventListener("close", resetWishEditor);
+$("#message-edit").addEventListener("click", () => {
+  startWishEdit($("#message-edit").dataset.wishId);
+});
+$("#message-delete").addEventListener("click", () => {
+  const id = $("#message-delete").dataset.wishId;
+  $("#message-dialog").close();
+  void deleteWish(id);
 });
 $("#account-open").addEventListener("click", () => {
   if (!client) {
@@ -881,13 +952,28 @@ $("#logout-button").addEventListener("click", async () => {
 
 async function submitWishForm(form) {
   const isAdminWish = form.id === "admin-wish-form";
+  const wasEditing = Boolean(editingWishId);
   const errorBox = form.querySelector(".form-error");
   const submitButton = form.querySelector('button[type="submit"]');
   errorBox.textContent = "";
   submitButton.disabled = true;
   let uploadedPath = "";
+  let uploadedPathAttached = false;
+  let photoCleanupWarning = false;
   try {
+    const editingWish = editingWishId
+      ? state.wishes.find((item) => item.id === editingWishId)
+      : null;
+    if (editingWishId && !canEditWish(editingWish)) {
+      throw new Error("Bạn chỉ có thể chỉnh sửa lời chúc của mình.");
+    }
     const file = form.querySelector('input[type="file"]').files[0];
+    const removeCurrentPhoto = Boolean(
+      editingWish && form.querySelector('[name="remove_photo"]').checked,
+    );
+    if (file && removeCurrentPhoto) {
+      throw new Error("Hãy chọn ảnh mới hoặc xóa ảnh hiện tại, không thể chọn cả hai.");
+    }
     if (file && !file.type.startsWith("image/")) throw new Error("Vui lòng chọn một tệp hình ảnh.");
     if (file && file.size > 8 * 1024 * 1024) throw new Error("Ảnh cần nhỏ hơn 8 MB.");
     const positionInput = form.querySelector('input[name="gift_position"]:checked');
@@ -918,16 +1004,36 @@ async function submitWishForm(form) {
           .upload(uploadedPath, blob, { contentType: "image/jpeg", upsert: false });
         if (uploadError) throw uploadError;
       }
-      const { error } = await client.from("wishes").insert({
-        event_id: currentEvent.id,
-        author_id: currentUser.id,
-        sender: wish.sender,
-        message: wish.message,
-        photo_path: uploadedPath || null,
-        position: state.wishes.length,
-        gift_position: wish.gift_position,
-      });
-      if (error) throw error;
+      if (editingWish) {
+        const { error } = await client.from("wishes").update({
+          sender: wish.sender,
+          message: wish.message,
+          photo_path: uploadedPath || (removeCurrentPhoto ? null : editingWish.photo_path),
+        }).eq("id", editingWish.id).eq("author_id", currentUser.id).select("id").single();
+        if (error) throw error;
+        uploadedPathAttached = Boolean(uploadedPath);
+        const oldPhotoPath = editingWish.photo_path;
+        if (oldPhotoPath && (uploadedPath || removeCurrentPhoto)) {
+          const { error: photoError } = await client.storage
+            .from("birthday-photos").remove([oldPhotoPath]);
+          if (photoError) {
+            console.error("Không thể xóa ảnh cũ sau khi cập nhật lời chúc:", photoError);
+            photoCleanupWarning = true;
+          }
+        }
+      } else {
+        const { error } = await client.from("wishes").insert({
+          event_id: currentEvent.id,
+          author_id: currentUser.id,
+          sender: wish.sender,
+          message: wish.message,
+          photo_path: uploadedPath || null,
+          position: state.wishes.length,
+          gift_position: wish.gift_position,
+        });
+        if (error) throw error;
+        uploadedPathAttached = Boolean(uploadedPath);
+      }
       await loadWishes();
     } else {
       wish.id = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
@@ -940,10 +1046,12 @@ async function submitWishForm(form) {
     form.reset();
     renderAll();
     if (!isAdminWish) $("#wish-dialog").close();
-    showToast(isAdminWish ? "Đã thêm lời chúc của Admin!" : "Món quà đã được đặt dưới cây thông!");
+    showToast(wasEditing
+      ? photoCleanupWarning ? "Đã sửa lời chúc, nhưng chưa xóa được ảnh cũ." : "Đã cập nhật lời chúc của bạn."
+      : isAdminWish ? "Đã thêm lời chúc của Admin!" : "Món quà đã được đặt dưới cây thông!");
   } catch (error) {
     console.error("Không thể gửi lời chúc:", error);
-    if (uploadedPath && client) {
+    if (uploadedPath && !uploadedPathAttached && client) {
       const { error: cleanupError } = await client.storage.from("birthday-photos").remove([uploadedPath]);
       if (cleanupError) console.error("Không thể dọn ảnh tải lên chưa được gắn với lời chúc:", cleanupError);
     }

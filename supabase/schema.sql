@@ -225,6 +225,18 @@ create policy "Admins can update wishes" on public.wishes
   using (public.is_event_admin(event_id))
   with check (public.is_event_admin(event_id));
 
+drop policy if exists "Authors can update their own wishes" on public.wishes;
+create policy "Authors can update their own wishes" on public.wishes
+  for update to authenticated
+  using (
+    author_id = (select auth.uid())
+    and public.is_event_member(event_id)
+  )
+  with check (
+    author_id = (select auth.uid())
+    and public.is_event_member(event_id)
+  );
+
 drop policy if exists "Admins can delete wishes" on public.wishes;
 create policy "Admins can delete wishes" on public.wishes
   for delete to authenticated
@@ -308,13 +320,21 @@ set search_path = public, pg_temp
 as $$
 declare
   event_uuid uuid;
+  author_uuid uuid;
   photo_to_delete text;
 begin
-  select event_id into event_uuid
+  select event_id, author_id into event_uuid, author_uuid
   from public.wishes
   where id = wish_uuid;
 
-  if event_uuid is null or not public.is_event_admin(event_uuid) then
+  if event_uuid is null
+    or (
+      not public.is_event_admin(event_uuid)
+      and (
+        author_uuid is distinct from auth.uid()
+        or not public.is_event_member(event_uuid)
+      )
+    ) then
     raise exception 'Not authorized to delete this wish';
   end if;
 
@@ -355,6 +375,8 @@ grant execute on function public.delete_event_wish(uuid) to authenticated;
 grant select, insert, update on public.events to authenticated;
 grant select, insert on public.event_members to authenticated;
 grant select, insert, update, delete on public.wishes to authenticated;
+revoke update on public.wishes from authenticated;
+grant update (sender, message, photo_path) on public.wishes to authenticated;
 revoke all on table public.event_teacher_view_codes from public, anon, authenticated;
 grant select on table public.event_teacher_view_codes to authenticated;
 

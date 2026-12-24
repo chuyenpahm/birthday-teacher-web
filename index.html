@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=tree-orbit-v23" />
+    <link rel="stylesheet" href="style.css?v=tree-orbit-v24" />
     <script type="importmap">
       {
         "imports": {
@@ -97,6 +97,11 @@
         <textarea id="wish-message" name="message" rows="4" placeholder="Chúc cô luôn vui vẻ, nhiều sức khỏe..." required></textarea>
         <label class="upload-label" for="wish-photo">Thêm một tấm ảnh <span>(không bắt buộc)</span></label>
         <input id="wish-photo" name="photo" type="file" accept="image/*" />
+        <p class="photo-edit-hint" id="wish-photo-hint" hidden></p>
+        <label class="photo-remove-option" id="wish-photo-remove-option" hidden>
+          <input id="wish-photo-remove" name="remove_photo" type="checkbox" />
+          Xóa ảnh hiện tại
+        </label>
         <fieldset class="gift-position-fieldset">
           <legend>Chọn vị trí đặt quà</legend>
           <p>Trên là phía sau, dưới là phía trước (phía bạn). Chỗ trùng sẽ được tự phân bổ quanh cây.</p>
@@ -149,6 +154,10 @@
         <div id="message-photo-wrap" class="message-photo-wrap"></div>
         <blockquote id="message-body"></blockquote>
         <p class="message-from">Thân gửi, <strong id="message-sender"></strong></p>
+        <div class="message-owner-actions" id="message-owner-actions" hidden>
+          <button class="button button-quiet" id="message-edit" type="button">Sửa lời chúc</button>
+          <button class="button button-delete" id="message-delete" type="button">Xóa bài</button>
+        </div>
         <div class="message-sparkle" aria-hidden="true">✦</div>
       </article>
     </dialog>
@@ -351,7 +360,7 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
-    <script type="module" id="tree3d-module" src="tree3d.js?v=tree-orbit-v23"></script>
-    <script src="app.js?v=tree-orbit-v23"></script>
+    <script type="module" id="tree3d-module" src="tree3d.js?v=tree-orbit-v24"></script>
+    <script src="app.js?v=tree-orbit-v24"></script>
   </body>
 </html>
