@@ -4,7 +4,7 @@ Trang sinh nhật tương tác cho giáo viên. Có thể chạy ở chế độ
 
 ## Website công khai
 
-Trang được lưu trữ qua GitHub Pages tại https://chuyenpahm.github.io/birthday-teacher-web/. Các thay đổi trên nhánh `main` sẽ tự động triển khai bằng GitHub Actions.
+Trang được lưu trữ qua GitHub Pages tại https://chuyenpahm.github.io/birthday-teacher-web/. Các thay đổi trên nhánh `main` sẽ tự động triển khai.
 
 ## Chạy bản xem trước
 
