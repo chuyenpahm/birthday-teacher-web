@@ -328,16 +328,15 @@ async function acceptSession(session) {
 
 async function completeOnboarding(details) {
   if (details.type === "admin") {
-    const code = crypto.randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase();
-    const { data, error } = await client.from("events").insert({
-      admin_id: currentUser.id,
-      teacher_name: details.teacher.trim(),
-      invite_code: code,
-    }).select("id,admin_id,teacher_name,invite_code").single();
+    const { data, error } = await client.rpc("create_event_for_current_user", {
+      teacher_name_input: details.teacher.trim(),
+    });
     if (error) throw error;
+    const event = data?.[0];
+    if (!event?.id) throw new Error("Không nhận được thông tin sự kiện vừa tạo.");
     $("#event-dialog").close();
-    await attachEvent(data, true);
-    showToast(`Đã tạo sự kiện. Mã mời: ${data.invite_code}`);
+    await attachEvent(event, true);
+    showToast(`Đã tạo sự kiện. Mã mời: ${event.invite_code}`);
     return;
   }
   const { data: eventId, error } = await client.rpc("join_event_by_code", {

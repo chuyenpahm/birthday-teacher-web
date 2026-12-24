@@ -55,6 +55,46 @@ as $$
     );
 $$;
 
+create or replace function public.create_event_for_current_user(teacher_name_input text)
+returns table (
+  id uuid,
+  admin_id uuid,
+  teacher_name text,
+  invite_code text,
+  created_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  creator_id uuid := auth.uid();
+  cleaned_teacher_name text := btrim(teacher_name_input);
+begin
+  if creator_id is null then
+    raise exception 'Sign in is required';
+  end if;
+
+  if cleaned_teacher_name is null or char_length(cleaned_teacher_name) not between 1 and 60 then
+    raise exception 'Teacher name must contain between 1 and 60 characters';
+  end if;
+
+  return query
+  insert into public.events as inserted_event (admin_id, teacher_name, invite_code)
+  values (
+    creator_id,
+    cleaned_teacher_name,
+    upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8))
+  )
+  returning
+    inserted_event.id,
+    inserted_event.admin_id,
+    inserted_event.teacher_name,
+    inserted_event.invite_code,
+    inserted_event.created_at;
+end;
+$$;
+
 alter table public.events enable row level security;
 alter table public.event_members enable row level security;
 alter table public.wishes enable row level security;
@@ -220,6 +260,8 @@ revoke all on function public.is_event_admin(uuid) from public;
 grant execute on function public.is_event_admin(uuid) to authenticated;
 revoke all on function public.is_event_member(uuid) from public;
 grant execute on function public.is_event_member(uuid) to authenticated;
+revoke all on function public.create_event_for_current_user(text) from public;
+grant execute on function public.create_event_for_current_user(text) to authenticated;
 revoke all on function public.join_event_by_code(text) from public;
 grant execute on function public.join_event_by_code(text) to authenticated;
 revoke all on function public.move_event_wish(uuid, integer) from public;
