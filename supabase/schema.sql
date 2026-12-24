@@ -260,7 +260,7 @@ revoke all on function public.is_event_admin(uuid) from public;
 grant execute on function public.is_event_admin(uuid) to authenticated;
 revoke all on function public.is_event_member(uuid) from public;
 grant execute on function public.is_event_member(uuid) to authenticated;
-revoke all on function public.create_event_for_current_user(text) from public;
+revoke all on function public.create_event_for_current_user(text) from public, anon;
 grant execute on function public.create_event_for_current_user(text) to authenticated;
 revoke all on function public.join_event_by_code(text) from public;
 grant execute on function public.join_event_by_code(text) to authenticated;
