@@ -21,6 +21,7 @@ let onlineMode = false;
 let currentUser = null;
 let currentEvent = null;
 let isAdmin = false;
+let teacherViewCode = null;
 let realtimeChannel = null;
 let state = onlineConfigured
   ? { teacher: "Cô giáo thân yêu", wishes: [] }
@@ -87,6 +88,8 @@ function renderAdmin() {
   $("#wish-count").textContent = `${state.wishes.length} món quà`;
   $("#invite-code-display").hidden = !onlineMode || !isAdmin;
   $("#active-invite-code").textContent = currentEvent?.invite_code || "";
+  $("#teacher-view-code-display").hidden = !onlineMode || !isAdmin || !teacherViewCode;
+  $("#teacher-view-code-text").textContent = teacherViewCode || "";
   $("#reset-demo").hidden = onlineMode;
   $("#teacher-form").querySelector("label").textContent = "Tên hiển thị của giáo viên";
   $("#admin-dialog .admin-notice").textContent = onlineMode
@@ -155,6 +158,35 @@ function openWish(wish) {
     photoWrap.append(image);
   }
   $("#message-dialog").showModal();
+}
+
+function renderTeacherViewWishes(wishes) {
+  const list = $("#teacher-view-wishes");
+  list.replaceChildren();
+  if (!wishes.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-list";
+    empty.textContent = "Chưa có lời chúc nào. Các em sẽ gửi quà sớm thôi!";
+    list.append(empty);
+    return;
+  }
+
+  wishes.forEach((wish) => {
+    const card = document.createElement("article");
+    card.className = "teacher-wish";
+    const sender = document.createElement("strong");
+    sender.textContent = wish.sender;
+    const message = document.createElement("p");
+    message.textContent = wish.message;
+    card.append(sender, message);
+    if (wish.photo_url) {
+      const image = document.createElement("img");
+      image.src = wish.photo_url;
+      image.alt = `Ảnh được gửi bởi ${wish.sender}`;
+      card.append(image);
+    }
+    list.append(card);
+  });
 }
 
 async function moveWish(index, offset) {
@@ -270,6 +302,15 @@ async function attachEvent(event, admin) {
   isAdmin = admin;
   onlineMode = true;
   state.teacher = event.teacher_name;
+  teacherViewCode = null;
+  if (admin) {
+    const { data: codeRow, error: codeError } = await client.from("event_teacher_view_codes")
+      .select("code")
+      .eq("event_id", event.id)
+      .single();
+    if (codeError) throw codeError;
+    teacherViewCode = codeRow.code;
+  }
   await loadWishes();
   if (realtimeChannel) await client.removeChannel(realtimeChannel);
   realtimeChannel = client.channel(`event-${event.id}`)
@@ -404,6 +445,56 @@ $("#account-open").addEventListener("click", () => {
 $("#admin-open").addEventListener("click", () => {
   renderAdmin();
   $("#admin-dialog").showModal();
+});
+$("#teacher-view-open").addEventListener("click", () => {
+  $("#teacher-view-error").textContent = "";
+  $("#teacher-view-code-dialog").showModal();
+});
+$("#copy-teacher-view-code").addEventListener("click", async () => {
+  if (!teacherViewCode) return;
+  try {
+    await navigator.clipboard.writeText(teacherViewCode);
+    showToast("Đã sao chép mã xem của giáo viên.");
+  } catch (error) {
+    console.error("Không thể sao chép mã xem:", error);
+    showToast("Không sao chép được mã. Hãy chọn và sao chép thủ công.");
+  }
+});
+$("#teacher-view-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const errorBox = $("#teacher-view-error");
+  const button = $("#teacher-view-submit");
+  const code = $("#teacher-view-code").value.replace(/\s+/g, "").toUpperCase();
+  errorBox.textContent = "";
+  button.disabled = true;
+  try {
+    const response = await fetch(`${config.url}/functions/v1/teacher-view`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: config.anonKey,
+      },
+      body: JSON.stringify({ code }),
+    });
+    let result;
+    try {
+      result = await response.json();
+    } catch (error) {
+      console.error("Phản hồi xem lời chúc không phải JSON:", error);
+      throw new Error("Dịch vụ xem lời chúc đang gặp sự cố. Hãy thử lại sau.");
+    }
+    if (!response.ok) throw new Error(result.error || "Không thể tải lời chúc.");
+    if (!Array.isArray(result.wishes)) throw new Error("Dữ liệu lời chúc không hợp lệ.");
+    renderTeacherViewWishes(result.wishes);
+    $("#teacher-view-title").textContent = `Lời chúc dành tặng ${result.teacher_name}`;
+    $("#teacher-view-code-dialog").close();
+    $("#teacher-view-results-dialog").showModal();
+  } catch (error) {
+    console.error("Không thể tải lời chúc cho giáo viên:", error);
+    errorBox.textContent = error.message || "Không thể tải lời chúc. Hãy kiểm tra mã và thử lại.";
+  } finally {
+    button.disabled = false;
+  }
 });
 $("#auth-mode-toggle").addEventListener("click", () => setAuthMode("signup"));
 $("#account-type").addEventListener("change", toggleAuthFields);

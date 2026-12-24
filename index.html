@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=teacher-view" />
   </head>
   <body>
     <div class="snow snow-one" aria-hidden="true"></div>
@@ -31,6 +31,7 @@
         <p class="eyebrow"><span></span> MỘT NGÀY THẬT ĐẶC BIỆT <span></span></p>
         <h1>Gửi ngàn lời thương<br />đến <span id="teacher-heading">Cô giáo thân yêu</span></h1>
         <p class="intro-copy">Mỗi món quà là một lời chúc nhỏ, gom lại thành thật nhiều yêu thương.<br class="desktop-break" /> Chạm vào hộp quà để khám phá nhé!</p>
+        <button class="teacher-view-link" id="teacher-view-open" type="button">Cô giáo? Nhập mã để xem lời chúc</button>
       </section>
 
       <section class="scene" aria-label="Cây thông và những hộp quà lời chúc">
@@ -100,6 +101,13 @@
         <h2>Quản lý lời chúc</h2>
         <p class="admin-notice">Bản xem trước lưu dữ liệu trên trình duyệt này. Chưa có tài khoản hoặc đồng bộ Internet.</p>
         <div class="invite-display" id="invite-code-display" hidden><span>Mã mời thành viên</span><strong id="active-invite-code"></strong></div>
+        <div class="invite-display teacher-code-display" id="teacher-view-code-display" hidden>
+          <div class="teacher-code-copy">
+            <span>Mã xem riêng dành cho giáo viên</span>
+            <strong id="teacher-view-code-text"></strong>
+          </div>
+          <button class="button button-quiet" id="copy-teacher-view-code" type="button">Sao chép</button>
+        </div>
         <form id="teacher-form" class="teacher-form">
           <label for="teacher-name">Tên hiển thị của giáo viên</label>
           <div class="inline-field">
@@ -113,6 +121,30 @@
         </div>
         <div class="admin-wishes" id="admin-wishes"></div>
         <button class="button button-quiet button-full" id="reset-demo" type="button">Khôi phục lời chúc mẫu</button>
+      </section>
+    </dialog>
+
+    <dialog class="modal" id="teacher-view-code-dialog">
+      <section class="modal-card auth-card">
+        <button class="modal-close" type="button" data-close="teacher-view-code-dialog" aria-label="Đóng">×</button>
+        <p class="eyebrow">DÀNH CHO CÔ GIÁO</p>
+        <h2>Xem lời chúc</h2>
+        <p class="modal-subtitle">Nhập mã xem riêng do ban tổ chức gửi. Mã này khác với mã mời thành viên.</p>
+        <form id="teacher-view-form">
+          <label for="teacher-view-code">Mã xem lời chúc</label>
+          <input id="teacher-view-code" maxlength="32" autocomplete="off" autocapitalize="characters" placeholder="Nhập mã gồm 32 ký tự" required />
+          <div class="form-error" id="teacher-view-error" role="alert"></div>
+          <button class="button button-green button-full" id="teacher-view-submit" type="submit">Xem lời chúc</button>
+        </form>
+      </section>
+    </dialog>
+
+    <dialog class="modal" id="teacher-view-results-dialog">
+      <section class="modal-card teacher-view-card">
+        <button class="modal-close" type="button" data-close="teacher-view-results-dialog" aria-label="Đóng">×</button>
+        <p class="eyebrow">MÓN QUÀ CỦA CÁC EM</p>
+        <h2 id="teacher-view-title">Lời chúc dành tặng cô</h2>
+        <div class="teacher-view-wishes" id="teacher-view-wishes"></div>
       </section>
     </dialog>
 
@@ -182,6 +214,6 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
-    <script src="app.js?v=event-create-rpc"></script>
+    <script src="app.js?v=teacher-view"></script>
   </body>
 </html>

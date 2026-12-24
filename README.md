@@ -28,6 +28,6 @@ python3 -m http.server 8000
 
 Sau đó mở `http://localhost:8000`. Trước khi dùng đăng ký/xác nhận email, vào **Authentication → URL Configuration** của project Supabase, đặt **Site URL** thành `https://chuyenpahm.github.io/birthday-teacher-web/` và thêm URL đó vào danh sách **Redirect URLs**. Công cụ quản trị hiện tại không cho phép chỉnh Auth URL Configuration, nên bước này cần thực hiện trong Supabase Dashboard.
 
-Người tạo sự kiện đăng ký tài khoản với lựa chọn Admin, nhập tên giáo viên và chia sẻ mã mời được tạo. Thành viên đăng ký bằng mã đó. Thành viên có thể gửi lời chúc và ảnh; admin có thể đổi tên giáo viên, sắp xếp hoặc xóa lời chúc. Nếu email confirmation được bật, người dùng cần xác nhận email trước khi đăng nhập.
+Người tạo sự kiện đăng ký tài khoản với lựa chọn Admin, nhập tên giáo viên và chia sẻ mã mời thành viên được tạo. Admin cũng có mã xem riêng cho giáo viên; giáo viên nhập mã này tại nút **Cô giáo? Nhập mã để xem lời chúc** để xem lời chúc và ảnh mà không cần tài khoản. Thành viên đăng ký bằng mã mời, có thể gửi lời chúc và ảnh; admin có thể đổi tên giáo viên, sắp xếp hoặc xóa lời chúc. Nếu email confirmation được bật, người dùng cần xác nhận email trước khi đăng nhập.
 
 Schema bật Row Level Security cho dữ liệu và ảnh; thành viên chỉ đọc lời chúc thuộc sự kiện đã tham gia. Ảnh nằm trong bucket riêng tư và dùng URL ký hạn một giờ. Cần cấu hình Supabase và triển khai trang để có đồng bộ thực sự giữa thiết bị; bản xem trước không có tài khoản giữ dữ liệu riêng trong trình duyệt.

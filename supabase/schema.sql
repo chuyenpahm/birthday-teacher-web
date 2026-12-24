@@ -8,6 +8,16 @@ create table if not exists public.events (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.event_teacher_view_codes (
+  event_id uuid primary key references public.events(id) on delete cascade,
+  code text not null unique default upper(replace(gen_random_uuid()::text, '-', '')),
+  created_at timestamptz not null default now()
+);
+
+insert into public.event_teacher_view_codes(event_id)
+select id from public.events
+on conflict (event_id) do nothing;
+
 create table if not exists public.event_members (
   event_id uuid not null references public.events(id) on delete cascade,
   user_id uuid not null unique references auth.users(id) on delete cascade,
@@ -70,6 +80,7 @@ as $$
 declare
   creator_id uuid := auth.uid();
   cleaned_teacher_name text := btrim(teacher_name_input);
+  created_event public.events%rowtype;
 begin
   if creator_id is null then
     raise exception 'Sign in is required';
@@ -79,25 +90,31 @@ begin
     raise exception 'Teacher name must contain between 1 and 60 characters';
   end if;
 
-  return query
   insert into public.events as inserted_event (admin_id, teacher_name, invite_code)
   values (
     creator_id,
     cleaned_teacher_name,
     upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8))
   )
-  returning
-    inserted_event.id,
-    inserted_event.admin_id,
-    inserted_event.teacher_name,
-    inserted_event.invite_code,
-    inserted_event.created_at;
+  returning inserted_event.* into created_event;
+
+  insert into public.event_teacher_view_codes(event_id)
+  values (created_event.id);
+
+  return query
+  select
+    created_event.id,
+    created_event.admin_id,
+    created_event.teacher_name,
+    created_event.invite_code,
+    created_event.created_at;
 end;
 $$;
 
 alter table public.events enable row level security;
 alter table public.event_members enable row level security;
 alter table public.wishes enable row level security;
+alter table public.event_teacher_view_codes enable row level security;
 
 drop policy if exists "Members can read their event" on public.events;
 create policy "Members can read their event" on public.events
@@ -114,6 +131,11 @@ create policy "Admins can update their event" on public.events
   for update to authenticated
   using (public.is_event_admin(id))
   with check (public.is_event_admin(id));
+
+drop policy if exists "Admins can read their teacher view code" on public.event_teacher_view_codes;
+create policy "Admins can read their teacher view code" on public.event_teacher_view_codes
+  for select to authenticated
+  using (public.is_event_admin(event_id));
 
 drop policy if exists "Users and admins can read event memberships" on public.event_members;
 create policy "Users and admins can read event memberships" on public.event_members
@@ -272,6 +294,8 @@ grant execute on function public.delete_event_wish(uuid) to authenticated;
 grant select, insert, update on public.events to authenticated;
 grant select, insert on public.event_members to authenticated;
 grant select, insert, update, delete on public.wishes to authenticated;
+revoke all on table public.event_teacher_view_codes from public, anon, authenticated;
+grant select on table public.event_teacher_view_codes to authenticated;
 
 insert into storage.buckets(id, name, public)
 values ('birthday-photos', 'birthday-photos', false)
