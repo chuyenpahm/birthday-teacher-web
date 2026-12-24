@@ -48,6 +48,9 @@ create table if not exists public.wishes (
   message text not null check (char_length(message) between 1 and 500),
   photo_path text,
   gift_position smallint check (gift_position between 0 and 7),
+  gift_x double precision check (gift_x is null or gift_x between -8 and 8),
+  gift_z double precision check (gift_z is null or gift_z between -8 and 8),
+  gift_stack smallint not null default 0 check (gift_stack between 0 and 12),
   position integer not null default 0,
   created_at timestamptz not null default now()
 );
@@ -79,6 +82,43 @@ as $$
       select 1 from public.event_members
       where event_id = event_uuid and user_id = (select auth.uid())
     );
+$$;
+
+create or replace function public.move_event_wish_gift(
+  wish_uuid uuid,
+  x_input double precision,
+  z_input double precision,
+  stack_input integer
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  event_uuid uuid;
+begin
+  if x_input is null or x_input not between -8 and 8
+    or z_input is null or z_input not between -8 and 8
+    or stack_input is null or stack_input not between 0 and 12 then
+    raise exception 'Gift placement is outside the allowed area';
+  end if;
+
+  select event_id into event_uuid
+  from public.wishes
+  where id = wish_uuid
+  for update;
+
+  if event_uuid is null or not public.is_event_member(event_uuid) then
+    raise exception 'Not authorized to move this gift';
+  end if;
+
+  update public.wishes
+  set gift_x = x_input,
+      gift_z = z_input,
+      gift_stack = stack_input
+  where id = wish_uuid;
+end;
 $$;
 
 create or replace function public.create_event_for_current_user(teacher_name_input text)
@@ -298,6 +338,8 @@ revoke all on function public.is_event_admin(uuid) from public;
 grant execute on function public.is_event_admin(uuid) to authenticated;
 revoke all on function public.is_event_member(uuid) from public;
 grant execute on function public.is_event_member(uuid) to authenticated;
+revoke all on function public.move_event_wish_gift(uuid, double precision, double precision, integer) from public;
+grant execute on function public.move_event_wish_gift(uuid, double precision, double precision, integer) to authenticated;
 revoke all on function public.create_event_for_current_user(text) from public, anon;
 grant execute on function public.create_event_for_current_user(text) to authenticated;
 revoke all on function public.join_event_by_code(text) from public;

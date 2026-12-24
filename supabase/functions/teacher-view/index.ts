@@ -12,6 +12,9 @@ type StoredWish = {
   photo_path: string | null;
   position: number;
   gift_position: number | null;
+  gift_x: number | null;
+  gift_z: number | null;
+  gift_stack: number;
   created_at: string;
 };
 type VisibleWish = {
@@ -20,6 +23,9 @@ type VisibleWish = {
   photo_url: string | null;
   position: number;
   gift_position: number | null;
+  gift_x: number | null;
+  gift_z: number | null;
+  gift_stack: number;
   created_at: string;
 };
 
@@ -122,7 +128,7 @@ runtime.Deno.serve(async (request: Request) => {
   const event: TeacherEvent = { teacher_name: eventRow.teacher_name };
 
   const wishesUrl = new URL(`${projectUrl}/rest/v1/wishes`);
-  wishesUrl.searchParams.set("select", "sender,message,photo_path,position,gift_position,created_at");
+  wishesUrl.searchParams.set("select", "sender,message,photo_path,position,gift_position,gift_x,gift_z,gift_stack,created_at");
   wishesUrl.searchParams.set("event_id", `eq.${eventId}`);
   wishesUrl.searchParams.set("order", "position.asc,created_at.asc");
   const wishesResponse = await fetch(wishesUrl, { headers: serviceHeaders });
@@ -143,6 +149,9 @@ runtime.Deno.serve(async (request: Request) => {
       return respond({ error: "Không thể tải lời chúc lúc này." }, 500);
     }
     const giftPosition = wishData.gift_position;
+    const giftX = wishData.gift_x;
+    const giftZ = wishData.gift_z;
+    const giftStack = wishData.gift_stack;
     if (
       typeof wishData.sender !== "string"
       || typeof wishData.message !== "string"
@@ -154,6 +163,22 @@ runtime.Deno.serve(async (request: Request) => {
         && giftPosition >= 0
         && giftPosition <= 7
       ))
+      || !(giftX === null || (
+        typeof giftX === "number"
+        && Number.isFinite(giftX)
+        && giftX >= -8
+        && giftX <= 8
+      ))
+      || !(giftZ === null || (
+        typeof giftZ === "number"
+        && Number.isFinite(giftZ)
+        && giftZ >= -8
+        && giftZ <= 8
+      ))
+      || typeof giftStack !== "number"
+      || !Number.isInteger(giftStack)
+      || giftStack < 0
+      || giftStack > 12
       || typeof wishData.created_at !== "string"
     ) {
       console.error("Teacher view wishes lookup returned an invalid wish.");
@@ -166,6 +191,9 @@ runtime.Deno.serve(async (request: Request) => {
       photo_path: wishData.photo_path,
       position: wishData.position,
       gift_position: giftPosition,
+      gift_x: giftX,
+      gift_z: giftZ,
+      gift_stack: giftStack,
       created_at: wishData.created_at,
     };
     let photoUrl: string | null = null;
@@ -202,6 +230,9 @@ runtime.Deno.serve(async (request: Request) => {
       photo_url: photoUrl,
       position: wish.position,
       gift_position: wish.gift_position,
+      gift_x: wish.gift_x,
+      gift_z: wish.gift_z,
+      gift_stack: wish.gift_stack,
       created_at: wish.created_at,
     });
   }

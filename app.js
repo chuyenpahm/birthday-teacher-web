@@ -16,6 +16,7 @@ const client = onlineConfigured && window.supabase
   : null;
 const giftStage = $("#gift-stage");
 const toast = $("#toast");
+const giftMoveQueues = new Map();
 let toastTimer;
 let onlineMode = false;
 let currentUser = null;
@@ -77,12 +78,15 @@ function renderGifts() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "gift-accessibility-button";
+    button.dataset.wishIndex = String(index);
     button.textContent = `Mở món quà ${index + 1}`;
     button.setAttribute("aria-label", `Mở món quà ${index + 1}`);
-    button.addEventListener("click", () => openWish(
-      wish,
-      teacherTreeMode && teacherViewData ? teacherViewData.teacher_name : state.teacher,
-    ));
+    button.addEventListener("click", () => {
+      const suppressClick = Number(button.dataset.suppressClickUntil) > Date.now();
+      delete button.dataset.suppressClickUntil;
+      if (suppressClick) return;
+      openWish(wish, teacherTreeMode && teacherViewData ? teacherViewData.teacher_name : state.teacher);
+    });
     giftStage.append(button);
   });
   window.dispatchEvent(new CustomEvent("birthday-wishes-changed", { detail: wishes }));
@@ -409,9 +413,12 @@ function renderAll() {
   const activeTeacherName = teacherTreeMode && teacherViewData ? teacherViewData.teacher_name : state.teacher;
   $("#teacher-heading").textContent = activeTeacherName;
   $("#intro-copy").innerHTML = defaultIntroCopy;
-  $("#teacher-view-open").hidden = teacherTreeMode;
+  $("#teacher-view-open").hidden = teacherTreeMode || Boolean(currentUser);
   $("#teacher-tree-exit").hidden = !teacherTreeMode;
   $("#wish-cta").hidden = teacherTreeMode;
+  giftStage.dataset.canArrange = String(
+    !teacherTreeMode && (!onlineConfigured || Boolean(onlineMode && currentUser && currentEvent)),
+  );
   if (teacherTreeMode) {
     $("#intro-copy").textContent = "Cô hãy xoay cây thông và chọn một hộp quà để đọc lời chúc.";
   }
@@ -451,7 +458,7 @@ function resizeImage(file) {
 
 async function loadWishes() {
   const { data, error } = await client.from("wishes")
-    .select("id,event_id,author_id,sender,message,photo_path,position,gift_position,created_at")
+    .select("id,event_id,author_id,sender,message,photo_path,position,gift_position,gift_x,gift_z,gift_stack,created_at")
     .eq("event_id", currentEvent.id)
     .order("position", { ascending: true })
     .order("created_at", { ascending: true });
@@ -503,6 +510,60 @@ async function attachEvent(event, admin) {
   renderAll();
 }
 
+window.addEventListener("birthday-gift-moved", async (event) => {
+  const { id, x, z, stack } = event.detail;
+  const wish = state.wishes.find((item) => item.id === id);
+  if (!wish || giftStage.dataset.canArrange !== "true") return;
+  if (!Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 8 || Math.abs(z) > 8
+    || !Number.isInteger(stack) || stack < 0 || stack > 12) {
+    console.error("Hộp quà được kéo đến vị trí không hợp lệ.");
+    showToast("Vị trí hộp quà không hợp lệ.");
+    return;
+  }
+
+  const previous = { gift_x: wish.gift_x, gift_z: wish.gift_z, gift_stack: wish.gift_stack };
+  Object.assign(wish, { gift_x: x, gift_z: z, gift_stack: stack });
+  if (!onlineMode) {
+    if (!saveLocalState()) {
+      Object.assign(wish, previous);
+      renderGifts();
+    }
+    return;
+  }
+
+  const previousSave = giftMoveQueues.get(id) || Promise.resolve();
+  const pendingSave = previousSave.catch(() => {}).then(async () => {
+    const latestWish = state.wishes.find((item) => item.id === id);
+    if (!latestWish) return;
+    const { error } = await client.rpc("move_event_wish_gift", {
+      wish_uuid: id,
+      x_input: latestWish.gift_x,
+      z_input: latestWish.gift_z,
+      stack_input: latestWish.gift_stack,
+    });
+    if (error) throw error;
+  });
+  giftMoveQueues.set(id, pendingSave);
+
+  try {
+    await pendingSave;
+  } catch (error) {
+    console.error("Không thể lưu vị trí hộp quà:", error);
+    showToast("Không lưu được vị trí hộp quà. Hãy thử lại.");
+    if (giftMoveQueues.get(id) === pendingSave) {
+      try {
+        await loadWishes();
+        renderAll();
+      } catch (reloadError) {
+        console.error("Không thể khôi phục vị trí hộp quà:", reloadError);
+        showToast("Không thể tải lại vị trí hộp quà.");
+      }
+    }
+  } finally {
+    if (giftMoveQueues.get(id) === pendingSave) giftMoveQueues.delete(id);
+  }
+});
+
 async function findUserEvent() {
   const { data: owned, error: ownedError } = await client.from("events")
     .select("id,admin_id,teacher_name,invite_code")
@@ -529,7 +590,9 @@ async function findUserEvent() {
 
 async function acceptSession(session) {
   currentUser = session.user;
+  onlineMode = true;
   $("#auth-dialog").close();
+  renderAll();
   try {
     await findUserEvent();
   } catch (error) {
@@ -926,7 +989,7 @@ async function initializeOnline() {
     if (data.session) {
       onlineMode = true;
       currentUser = data.session.user;
-      $("#demo-banner").hidden = true;
+      renderAll();
       await findUserEvent();
     }
   } catch (error) {

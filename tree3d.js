@@ -13,8 +13,12 @@ const camera = new THREE.PerspectiveCamera(36, 1, 0.01, 1000);
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
 const turntable = new THREE.Group();
 const treeAnchor = new THREE.Vector3();
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const giftGroups = [];
 let controls;
+let giftDrag = null;
 let treeHeight = 4;
 let treeFootprint = 0;
 let assetDimensions = null;
@@ -31,7 +35,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.domElement.setAttribute("aria-label", "Mô hình cây thông 3D, kéo để xoay và chạm hộp quà để mở");
+renderer.domElement.setAttribute("aria-label", "Mô hình cây thông 3D, kéo hộp quà để di chuyển hoặc kéo nền để xoay");
 viewer.append(renderer.domElement);
 scene.add(turntable);
 scene.add(new THREE.HemisphereLight(0xfff8e9, 0x42534a, 2.2));
@@ -84,7 +88,12 @@ function fitCamera() {
   const distance = Math.max(verticalDistance, horizontalDistance) * 1.18;
   fitDistance = distance;
   const target = controls.target;
-  camera.position.set(target.x, target.y + distance * 0.58, target.z + distance * 0.815);
+  const azimuth = controls.getAzimuthalAngle();
+  camera.position.set(
+    target.x + Math.sin(azimuth) * distance * 0.815,
+    target.y + distance * 0.58,
+    target.z + Math.cos(azimuth) * distance * 0.815,
+  );
   controls.minDistance = distance * 0.25;
   controls.maxDistance = distance * 2.4;
   controls.update();
@@ -96,7 +105,7 @@ function setGroundRadius(radius) {
   ground.geometry = new THREE.CircleGeometry(radius, 64);
 }
 
-function makeGift(size, color, index) {
+function makeGift(size, color, index, wish) {
   const gift = new THREE.Group();
   const bodyHeight = size * 0.66;
   const lidHeight = size * 0.13;
@@ -133,9 +142,36 @@ function makeGift(size, color, index) {
   }
 
   gift.userData.wishIndex = index;
+  gift.userData.wishId = wish.id;
   gift.userData.hitSize = size;
   gift.userData.hitHeight = totalHeight;
+  gift.userData.stackLevel = 0;
   return gift;
+}
+
+function updateModelDimensions(refitCamera = false) {
+  if (!assetDimensions) return;
+  let horizontalExtent = assetDimensions.x / 2;
+  let depthExtent = assetDimensions.z / 2;
+  let heightExtent = assetDimensions.y;
+  for (const gift of giftGroups) {
+    const halfSize = gift.userData.hitSize * 0.55;
+    horizontalExtent = Math.max(horizontalExtent, Math.abs(gift.position.x) + halfSize);
+    depthExtent = Math.max(depthExtent, Math.abs(gift.position.z) + halfSize);
+    heightExtent = Math.max(heightExtent, gift.position.y + gift.userData.hitHeight);
+  }
+  const nextDimensions = new THREE.Vector3(
+    Math.max(assetDimensions.x, horizontalExtent * 2),
+    heightExtent,
+    Math.max(assetDimensions.z, depthExtent * 2),
+  );
+  const expanded = !modelDimensions
+    || nextDimensions.x > modelDimensions.x + 0.001
+    || nextDimensions.y > modelDimensions.y + 0.001
+    || nextDimensions.z > modelDimensions.z + 0.001;
+  modelDimensions = nextDimensions;
+  setGroundRadius(Math.max(groundRadius, horizontalExtent, depthExtent));
+  if (controls && (refitCamera || expanded)) fitCamera();
 }
 
 function setWishes(wishes) {
@@ -153,6 +189,9 @@ function setWishes(wishes) {
   giftGroups.length = 0;
 
   if (!assetDimensions) return;
+  status.textContent = giftButtons.dataset.canArrange === "true"
+    ? "Giữ và kéo hộp quà để di chuyển hoặc xếp chồng."
+    : "Chạm hộp quà để mở, kéo nền để xoay cây.";
   if (!wishes.length) {
     modelDimensions = assetDimensions.clone();
     setGroundRadius(groundRadius);
@@ -182,32 +221,179 @@ function setWishes(wishes) {
       }
     }
   });
-  const outerRing = Math.max(...placements.map((placement) => placement.ring));
-  const outerRadius = firstRadius + outerRing * ringGap;
-
-  wishes.forEach((_, index) => {
+  wishes.forEach((wish, index) => {
     const { sector, ring } = placements[index];
     const angle = sector * Math.PI * 2 / 8;
-    const gift = makeGift(giftSize, colors[index % colors.length], index);
     const radius = firstRadius + ring * ringGap;
-    gift.position.set(treeAnchor.x + Math.sin(angle) * radius, 0.015, treeAnchor.z + Math.cos(angle) * radius);
+    const gift = makeGift(giftSize, colors[index % colors.length], index, wish);
+    const x = Number.isFinite(wish.gift_x) ? wish.gift_x : treeAnchor.x + Math.sin(angle) * radius;
+    const z = Number.isFinite(wish.gift_z) ? wish.gift_z : treeAnchor.z + Math.cos(angle) * radius;
+    const stack = Number.isInteger(wish.gift_stack) && wish.gift_stack >= 0 && wish.gift_stack <= 12
+      ? wish.gift_stack
+      : 0;
+    gift.userData.stackLevel = stack;
+    gift.position.set(x, 0.015 + stack * gift.userData.hitHeight, z);
     giftGroups.push(gift);
     turntable.add(gift);
   });
-  const horizontalExtent = Math.abs(treeAnchor.x) + outerRadius + giftSize * 0.7;
-  const depthExtent = Math.abs(treeAnchor.z) + outerRadius + giftSize * 0.7;
-  modelDimensions = new THREE.Vector3(
-    Math.max(assetDimensions.x, horizontalExtent * 2),
-    assetDimensions.y,
-    Math.max(assetDimensions.z, depthExtent * 2),
-  );
-  setGroundRadius(Math.max(groundRadius, horizontalExtent, depthExtent));
-  fitCamera();
+  updateModelDimensions(true);
 }
 
 window.addEventListener("birthday-wishes-changed", (event) => {
   setWishes(event.detail);
 });
+
+function getGroundPosition(event) {
+  const bounds = renderer.domElement.getBoundingClientRect();
+  pointer.set(
+    ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
+    -((event.clientY - bounds.top) / bounds.height) * 2 + 1,
+  );
+  raycaster.setFromCamera(pointer, camera);
+  const worldPosition = new THREE.Vector3();
+  if (!raycaster.ray.intersectPlane(dragPlane, worldPosition)) return null;
+  return turntable.worldToLocal(worldPosition);
+}
+
+function clampGiftPosition(position) {
+  const maxRadius = Math.min(7.5, Math.max(3.2, treeFootprint * 2.8));
+  const offsetX = position.x - treeAnchor.x;
+  const offsetZ = position.z - treeAnchor.z;
+  const radius = Math.hypot(offsetX, offsetZ);
+  if (radius > maxRadius) {
+    position.x = treeAnchor.x + offsetX / radius * maxRadius;
+    position.z = treeAnchor.z + offsetZ / radius * maxRadius;
+  }
+  position.x = THREE.MathUtils.clamp(position.x, -8, 8);
+  position.z = THREE.MathUtils.clamp(position.z, -8, 8);
+  return position;
+}
+
+function getStackPlacement(gift, x, z) {
+  const snapDistance = gift.userData.hitSize * 0.72;
+  const snapTarget = giftGroups.find((other) => other !== gift
+    && Math.abs(other.position.x - x) <= snapDistance
+    && Math.abs(other.position.z - z) <= snapDistance);
+  if (snapTarget) {
+    x = snapTarget.position.x;
+    z = snapTarget.position.z;
+  }
+
+  let stack = 0;
+  while (stack <= 12) {
+    const bottom = 0.015 + stack * gift.userData.hitHeight;
+    const collision = giftGroups.some((other) => {
+      if (other === gift) return false;
+      const overlapsX = Math.abs(other.position.x - x) < (other.userData.hitSize + gift.userData.hitSize) / 2;
+      const overlapsZ = Math.abs(other.position.z - z) < (other.userData.hitSize + gift.userData.hitSize) / 2;
+      const otherBottom = other.position.y;
+      const overlapsY = bottom < otherBottom + other.userData.hitHeight
+        && bottom + gift.userData.hitHeight > otherBottom;
+      return overlapsX && overlapsZ && overlapsY;
+    });
+    if (!collision) return { x, z, stack };
+    stack++;
+  }
+  return null;
+}
+
+function finishGiftDrag(event, cancelled = false) {
+  if (!giftDrag || event.pointerId !== giftDrag.pointerId) return;
+  const drag = giftDrag;
+  giftDrag = null;
+  if (drag.button.hasPointerCapture(event.pointerId)) drag.button.releasePointerCapture(event.pointerId);
+  sceneElement.classList.remove("gift-dragging");
+  if (controls) controls.enabled = true;
+
+  if (cancelled) {
+    drag.gift.position.copy(drag.startPosition);
+    drag.gift.userData.stackLevel = drag.startStack;
+    return;
+  }
+  if (!drag.moved) return;
+
+  const placement = getStackPlacement(drag.gift, drag.gift.position.x, drag.gift.position.z);
+  if (!placement) {
+    drag.gift.position.copy(drag.startPosition);
+    drag.gift.userData.stackLevel = drag.startStack;
+    status.textContent = "Chồng quà đã đủ cao, hãy chọn vị trí khác.";
+    return;
+  }
+  drag.gift.userData.stackLevel = placement.stack;
+  drag.gift.position.set(
+    placement.x,
+    0.015 + placement.stack * drag.gift.userData.hitHeight,
+    placement.z,
+  );
+  const suppressClickUntil = String(Date.now() + 700);
+  drag.button.dataset.suppressClickUntil = suppressClickUntil;
+  setTimeout(() => {
+    if (drag.button.dataset.suppressClickUntil === suppressClickUntil) {
+      delete drag.button.dataset.suppressClickUntil;
+    }
+  }, 700);
+  updateModelDimensions();
+  window.dispatchEvent(new CustomEvent("birthday-gift-moved", {
+    detail: {
+      id: drag.gift.userData.wishId,
+      x: placement.x,
+      z: placement.z,
+      stack: placement.stack,
+    },
+  }));
+}
+
+giftButtons.addEventListener("pointerdown", (event) => {
+  const button = event.target.closest(".gift-accessibility-button");
+  if (
+    !button
+    || giftButtons.dataset.canArrange !== "true"
+    || giftButtons.classList.contains("accessibility-menu")
+    || (event.pointerType === "mouse" && event.button !== 0)
+  ) return;
+  const wishIndex = Number(button.dataset.wishIndex);
+  const gift = giftGroups.find((item) => item.userData.wishIndex === wishIndex);
+  if (!gift) return;
+
+  stopRotation();
+  const groundPosition = getGroundPosition(event);
+  if (!groundPosition) return;
+  giftDrag = {
+    pointerId: event.pointerId,
+    button,
+    gift,
+    startX: event.clientX,
+    startY: event.clientY,
+    startPosition: gift.position.clone(),
+    startStack: gift.userData.stackLevel,
+    offsetX: gift.position.x - groundPosition.x,
+    offsetZ: gift.position.z - groundPosition.z,
+    moved: false,
+  };
+  button.setPointerCapture(event.pointerId);
+}, true);
+
+giftButtons.addEventListener("pointermove", (event) => {
+  if (!giftDrag || event.pointerId !== giftDrag.pointerId) return;
+  const deltaX = event.clientX - giftDrag.startX;
+  const deltaY = event.clientY - giftDrag.startY;
+  if (!giftDrag.moved && deltaX * deltaX + deltaY * deltaY < 36) return;
+  giftDrag.moved = true;
+  controls.enabled = false;
+  sceneElement.classList.add("gift-dragging");
+  event.preventDefault();
+  const groundPosition = getGroundPosition(event);
+  if (!groundPosition) return;
+  const position = clampGiftPosition(new THREE.Vector3(
+    groundPosition.x + giftDrag.offsetX,
+    0.015,
+    groundPosition.z + giftDrag.offsetZ,
+  ));
+  giftDrag.gift.position.set(position.x, 0.015, position.z);
+}, true);
+
+giftButtons.addEventListener("pointerup", (event) => finishGiftDrag(event), true);
+giftButtons.addEventListener("pointercancel", (event) => finishGiftDrag(event, true), true);
 
 giftButtons.addEventListener("focusin", (event) => {
   if (!event.target.matches(":focus-visible")) return;
@@ -341,7 +527,9 @@ if (controls) {
 
       sceneElement.classList.add("tree3d-ready");
       rotateButton.disabled = false;
-      status.textContent = "Kéo để xoay, phóng to để chọn hộp quà.";
+      status.textContent = giftButtons.dataset.canArrange === "true"
+        ? "Giữ và kéo hộp quà để di chuyển hoặc xếp chồng."
+        : "Chạm hộp quà để mở, kéo nền để xoay cây.";
       resizeViewer();
       window.dispatchEvent(new Event("birthday-tree3d-ready"));
     },
