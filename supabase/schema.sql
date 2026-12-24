@@ -45,7 +45,7 @@ create table if not exists public.wishes (
   event_id uuid not null references public.events(id) on delete cascade,
   author_id uuid not null references auth.users(id) on delete cascade,
   sender text not null check (char_length(sender) between 1 and 40),
-  message text not null check (char_length(message) between 1 and 500),
+  message text not null check (char_length(message) >= 1),
   photo_path text,
   gift_position smallint check (gift_position between 0 and 7),
   gift_x double precision check (gift_x is null or gift_x between -8 and 8),
