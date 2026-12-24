@@ -125,12 +125,46 @@ h1 span { color: var(--red); }
 .teacher-code-copy { display: grid; min-width: 0; gap: 4px; }
 .teacher-code-copy strong { overflow-wrap: anywhere; font-size: 11px; letter-spacing: 1px; }
 .teacher-view-modal { width: min(92vw, 650px); }
-.teacher-view-card { width: 100%; }
-.teacher-view-wishes { display: grid; gap: 10px; max-height: 58vh; overflow-y: auto; }
+.teacher-view-card { width: 100%; padding: 29px; }
+.teacher-story-progress { height: 4px; margin: 0 30px 18px 0; overflow: hidden; border-radius: 999px; background: #eee9df; }
+.teacher-story-progress span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--gold); transition: width .1s linear; }
+.teacher-story-stage { min-height: 320px; max-height: 58vh; overflow-y: auto; perspective: 1200px; }
+.teacher-story-page { min-height: 300px; }
+.teacher-page-flip-forward { transform-origin: left center; animation: teacher-page-flip-forward .55s cubic-bezier(.2, .75, .25, 1) both; }
+.teacher-page-flip-back { transform-origin: right center; animation: teacher-page-flip-back .55s cubic-bezier(.2, .75, .25, 1) both; }
+.teacher-story-cover { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px; border: 1px solid #e8dfce; border-radius: 10px; background: radial-gradient(ellipse at 50% 30%, #fffdf7, #f7f0e2); text-align: center; }
+.teacher-story-cover .eyebrow { margin-bottom: 12px; }
+.teacher-story-star { color: var(--gold); font-size: 30px; line-height: 1; }
+.teacher-story-cover h2, .teacher-story-person h2, .teacher-story-summary h2 { margin: 11px 0; font: 600 clamp(23px, 4vw, 32px)/1.25 "Playfair Display", Georgia, serif; color: var(--green-dark); }
+.teacher-story-cover > p:last-child, .teacher-story-description { max-width: 390px; margin: 5px auto 0; color: #777e74; font-size: 12px; line-height: 1.7; }
+.teacher-story-person { padding: 15px 3px 4px; }
+.teacher-story-person .eyebrow, .teacher-story-summary .eyebrow { margin-bottom: 8px; }
+.teacher-story-person h2 { margin: 0 0 16px; }
+.teacher-story-wishes, .teacher-story-folders { display: grid; gap: 9px; }
 .teacher-wish { padding: 13px; border: 1px solid #eee9df; border-radius: 7px; background: #fffefa; }
 .teacher-wish strong { display: block; margin-bottom: 6px; color: var(--green); font-size: 12px; }
 .teacher-wish p { margin: 0; color: #4c594d; font: 500 14px/1.65 "Playfair Display", Georgia, serif; white-space: pre-wrap; overflow-wrap: anywhere; }
 .teacher-wish img { display: block; max-width: 100%; max-height: 260px; margin: 12px auto 0; border-radius: 6px; object-fit: contain; }
+.teacher-story-summary h2 { margin-top: 0; }
+.teacher-story-summary .teacher-story-description { margin: 0 0 14px; }
+.teacher-folder { overflow: hidden; border: 1px solid #e8e1d4; border-radius: 8px; background: #fffefa; }
+.teacher-folder summary { display: flex; align-items: center; gap: 9px; padding: 12px; cursor: pointer; list-style: none; }
+.teacher-folder summary::-webkit-details-marker { display: none; }
+.teacher-folder summary::after { content: "＋"; margin-left: auto; color: #8d7749; }
+.teacher-folder[open] summary::after { content: "−"; }
+.teacher-folder-icon { font-size: 17px; }
+.teacher-folder summary strong { min-width: 0; overflow-wrap: anywhere; color: var(--green-dark); font-size: 12px; }
+.teacher-folder-count { flex: 0 0 auto; color: #82877e; font-size: 10px; }
+.teacher-folder-contents { display: grid; gap: 8px; padding: 0 10px 10px; }
+.teacher-story-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; }
+.teacher-story-controls > span { color: #85877e; font-size: 10px; }
+.teacher-story-actions { display: flex; align-items: center; gap: 7px; }
+.teacher-story-controls .button { padding: 10px 13px; font-size: 11px; }
+@keyframes teacher-page-flip-forward { from { opacity: .5; transform: rotateY(-18deg) translateX(12px); } to { opacity: 1; transform: rotateY(0) translateX(0); } }
+@keyframes teacher-page-flip-back { from { opacity: .5; transform: rotateY(18deg) translateX(-12px); } to { opacity: 1; transform: rotateY(0) translateX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .teacher-page-flip-forward, .teacher-page-flip-back { animation: none; }
+}
 .teacher-form { padding-bottom: 19px; border-bottom: 1px solid #eee9df; }
 .inline-field { display: flex; gap: 8px; }
 .inline-field .button { white-space: nowrap; }
@@ -181,4 +215,12 @@ h1 span { color: var(--red); }
   .wish-cta > .button span { margin-left: 3px; }
   .modal-card { padding: 29px 22px 23px; }
   .message-card { padding: 36px 25px 27px; }
+  .teacher-view-card { padding: 27px 18px 20px; }
+  .teacher-story-stage { min-height: 270px; }
+  .teacher-story-page { min-height: 255px; }
+  .teacher-story-controls { flex-wrap: wrap; }
+  .teacher-story-controls > span { order: 3; width: 100%; text-align: center; }
+  .teacher-story-controls .button { padding: 9px 10px; font-size: 10px; }
+  .teacher-folder summary { gap: 7px; padding: 10px 8px; }
+  .teacher-folder-count { font-size: 9px; }
 }

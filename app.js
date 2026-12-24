@@ -22,6 +22,12 @@ let currentUser = null;
 let currentEvent = null;
 let isAdmin = false;
 let teacherViewCode = null;
+let teacherStorySlides = [];
+let teacherStoryIndex = 0;
+let teacherStoryAutoSlideCount = 0;
+let teacherStorySlideDuration = 15000;
+let teacherStoryTimer = null;
+let teacherStoryProgressTimer = null;
 let realtimeChannel = null;
 let state = onlineConfigured
   ? { teacher: "Cô giáo thân yêu", wishes: [] }
@@ -160,33 +166,165 @@ function openWish(wish) {
   $("#message-dialog").showModal();
 }
 
-function renderTeacherViewWishes(wishes) {
-  const list = $("#teacher-view-wishes");
-  list.replaceChildren();
-  if (!wishes.length) {
+function groupTeacherWishes(wishes) {
+  const grouped = new Map();
+  wishes.forEach((wish) => {
+    const sender = wish.sender.trim() || "Ẩn danh";
+    const key = sender.toLocaleLowerCase("vi-VN");
+    if (!grouped.has(key)) grouped.set(key, { sender, wishes: [] });
+    grouped.get(key).wishes.push(wish);
+  });
+  return [...grouped.values()];
+}
+
+function createTeacherWishCard(wish) {
+  const card = document.createElement("article");
+  card.className = "teacher-wish";
+  const message = document.createElement("p");
+  message.textContent = wish.message;
+  card.append(message);
+  if (wish.photo_url) {
+    const image = document.createElement("img");
+    image.src = wish.photo_url;
+    image.alt = `Ảnh được gửi bởi ${wish.sender}`;
+    image.loading = "lazy";
+    card.append(image);
+  }
+  return card;
+}
+
+function createTeacherStoryCover(teacherName, senderCount) {
+  const page = document.createElement("section");
+  page.className = "teacher-story-page teacher-story-cover";
+  const eyebrow = document.createElement("p");
+  eyebrow.className = "eyebrow";
+  eyebrow.textContent = "MỘT CUỐN LƯU BÚT";
+  const star = document.createElement("span");
+  star.className = "teacher-story-star";
+  star.setAttribute("aria-hidden", "true");
+  star.textContent = "✦";
+  const title = document.createElement("h2");
+  title.textContent = `Những lời thương dành tặng ${teacherName}`;
+  const description = document.createElement("p");
+  description.textContent = senderCount
+    ? `${senderCount} người đã gửi những món quà nhỏ cho cô. Cùng mở từng trang nhé!`
+    : "Cuốn lưu bút đang chờ những lời chúc đầu tiên.";
+  page.append(eyebrow, star, title, description);
+  return page;
+}
+
+function createTeacherPersonPage(group, index, total) {
+  const page = document.createElement("section");
+  page.className = "teacher-story-page teacher-story-person";
+  const eyebrow = document.createElement("p");
+  eyebrow.className = "eyebrow";
+  eyebrow.textContent = `LỜI THƯƠNG ${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
+  const title = document.createElement("h2");
+  title.textContent = `Từ ${group.sender}, với tất cả yêu thương`;
+  const wishes = document.createElement("div");
+  wishes.className = "teacher-story-wishes";
+  group.wishes.forEach((wish) => wishes.append(createTeacherWishCard(wish)));
+  page.append(eyebrow, title, wishes);
+  return page;
+}
+
+function createTeacherFoldersPage(groups) {
+  const page = document.createElement("section");
+  page.className = "teacher-story-page teacher-story-summary";
+  const eyebrow = document.createElement("p");
+  eyebrow.className = "eyebrow";
+  eyebrow.textContent = "GÓP NHẶT TỪNG YÊU THƯƠNG";
+  const title = document.createElement("h2");
+  title.textContent = "Cuốn lưu bút của lớp";
+  const description = document.createElement("p");
+  description.className = "teacher-story-description";
+  description.textContent = "Mỗi người một thư mục riêng — chạm vào để mở tất cả lời chúc.";
+  const folders = document.createElement("div");
+  folders.className = "teacher-story-folders";
+
+  if (!groups.length) {
     const empty = document.createElement("p");
     empty.className = "empty-list";
     empty.textContent = "Chưa có lời chúc nào. Các em sẽ gửi quà sớm thôi!";
-    list.append(empty);
+    folders.append(empty);
+  }
+
+  groups.forEach((group) => {
+    const folder = document.createElement("details");
+    folder.className = "teacher-folder";
+    const heading = document.createElement("summary");
+    const icon = document.createElement("span");
+    icon.className = "teacher-folder-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = "📁";
+    const sender = document.createElement("strong");
+    sender.textContent = group.sender;
+    const count = document.createElement("span");
+    count.className = "teacher-folder-count";
+    count.textContent = `${group.wishes.length} lời chúc`;
+    heading.append(icon, sender, count);
+    const contents = document.createElement("div");
+    contents.className = "teacher-folder-contents";
+    group.wishes.forEach((wish) => contents.append(createTeacherWishCard(wish)));
+    folder.append(heading, contents);
+    folders.append(folder);
+  });
+
+  page.append(eyebrow, title, description, folders);
+  return page;
+}
+
+function clearTeacherStoryTimers() {
+  clearTimeout(teacherStoryTimer);
+  clearInterval(teacherStoryProgressTimer);
+  teacherStoryTimer = null;
+  teacherStoryProgressTimer = null;
+}
+
+function showTeacherStorySlide(index, direction = 1) {
+  clearTeacherStoryTimers();
+  teacherStoryIndex = index;
+  const stage = $("#teacher-story-stage");
+  const page = teacherStorySlides[index]();
+  page.classList.add(direction < 0 ? "teacher-page-flip-back" : "teacher-page-flip-forward");
+  stage.replaceChildren(page);
+
+  const isSummary = index === teacherStorySlides.length - 1;
+  $("#teacher-story-prev").disabled = index === 0;
+  $("#teacher-story-next").textContent = isSummary ? "Đóng" : "Tiếp";
+  $("#teacher-story-skip").hidden = isSummary;
+  $("#teacher-story-page-label").textContent = `Trang ${index + 1} / ${teacherStorySlides.length}`;
+
+  const progress = $("#teacher-story-progress-value");
+  if (isSummary) {
+    progress.style.width = "100%";
     return;
   }
 
-  wishes.forEach((wish) => {
-    const card = document.createElement("article");
-    card.className = "teacher-wish";
-    const sender = document.createElement("strong");
-    sender.textContent = wish.sender;
-    const message = document.createElement("p");
-    message.textContent = wish.message;
-    card.append(sender, message);
-    if (wish.photo_url) {
-      const image = document.createElement("img");
-      image.src = wish.photo_url;
-      image.alt = `Ảnh được gửi bởi ${wish.sender}`;
-      card.append(image);
-    }
-    list.append(card);
-  });
+  const startedAt = performance.now();
+  const updateProgress = () => {
+    const elapsed = Math.min(performance.now() - startedAt, teacherStorySlideDuration);
+    const completed = (index + elapsed / teacherStorySlideDuration) / teacherStoryAutoSlideCount;
+    progress.style.width = `${Math.min(completed * 100, 100)}%`;
+  };
+  updateProgress();
+  teacherStoryProgressTimer = setInterval(updateProgress, 80);
+  teacherStoryTimer = setTimeout(() => showTeacherStorySlide(index + 1), teacherStorySlideDuration);
+}
+
+function startTeacherStory(teacherName, wishes) {
+  clearTeacherStoryTimers();
+  const groups = groupTeacherWishes(wishes);
+  teacherStorySlides = [
+    () => createTeacherStoryCover(teacherName, groups.length),
+    ...groups.map((group, index) => () => createTeacherPersonPage(group, index, groups.length)),
+    () => createTeacherFoldersPage(groups),
+  ];
+  teacherStoryAutoSlideCount = teacherStorySlides.length - 1;
+  teacherStorySlideDuration = groups.length
+    ? Math.max(1200, Math.round(15000 / teacherStoryAutoSlideCount))
+    : 2200;
+  showTeacherStorySlide(0);
 }
 
 async function moveWish(index, offset) {
@@ -450,6 +588,20 @@ $("#teacher-view-open").addEventListener("click", () => {
   $("#teacher-view-error").textContent = "";
   $("#teacher-view-code-dialog").showModal();
 });
+$("#teacher-story-prev").addEventListener("click", () => {
+  if (teacherStoryIndex > 0) showTeacherStorySlide(teacherStoryIndex - 1, -1);
+});
+$("#teacher-story-next").addEventListener("click", () => {
+  if (teacherStoryIndex === teacherStorySlides.length - 1) {
+    $("#teacher-view-results-dialog").close();
+    return;
+  }
+  showTeacherStorySlide(teacherStoryIndex + 1);
+});
+$("#teacher-story-skip").addEventListener("click", () => {
+  showTeacherStorySlide(teacherStorySlides.length - 1);
+});
+$("#teacher-view-results-dialog").addEventListener("close", clearTeacherStoryTimers);
 $("#copy-teacher-view-code").addEventListener("click", async () => {
   if (!teacherViewCode) return;
   try {
@@ -484,9 +636,10 @@ $("#teacher-view-form").addEventListener("submit", async (event) => {
       throw new Error("Dịch vụ xem lời chúc đang gặp sự cố. Hãy thử lại sau.");
     }
     if (!response.ok) throw new Error(result.error || "Không thể tải lời chúc.");
-    if (!Array.isArray(result.wishes)) throw new Error("Dữ liệu lời chúc không hợp lệ.");
-    renderTeacherViewWishes(result.wishes);
-    $("#teacher-view-title").textContent = `Lời chúc dành tặng ${result.teacher_name}`;
+    if (typeof result.teacher_name !== "string" || !Array.isArray(result.wishes)) {
+      throw new Error("Dữ liệu lời chúc không hợp lệ.");
+    }
+    startTeacherStory(result.teacher_name, result.wishes);
     $("#teacher-view-code-dialog").close();
     $("#teacher-view-results-dialog").showModal();
   } catch (error) {

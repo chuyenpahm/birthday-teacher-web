@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=teacher-view-centered" />
+    <link rel="stylesheet" href="style.css?v=teacher-wrapped" />
   </head>
   <body>
     <div class="snow snow-one" aria-hidden="true"></div>
@@ -144,9 +144,18 @@
     <dialog class="modal teacher-view-modal" id="teacher-view-results-dialog">
       <section class="modal-card teacher-view-card">
         <button class="modal-close" type="button" data-close="teacher-view-results-dialog" aria-label="Đóng">×</button>
-        <p class="eyebrow">MÓN QUÀ CỦA CÁC EM</p>
-        <h2 id="teacher-view-title">Lời chúc dành tặng cô</h2>
-        <div class="teacher-view-wishes" id="teacher-view-wishes"></div>
+        <div class="teacher-story-progress" aria-hidden="true">
+          <span id="teacher-story-progress-value"></span>
+        </div>
+        <div class="teacher-story-stage" id="teacher-story-stage" aria-live="polite"></div>
+        <div class="teacher-story-controls">
+          <button class="button button-quiet" id="teacher-story-prev" type="button">Trước</button>
+          <span id="teacher-story-page-label"></span>
+          <div class="teacher-story-actions">
+            <button class="button button-quiet" id="teacher-story-skip" type="button">Xem tổng hợp</button>
+            <button class="button button-green" id="teacher-story-next" type="button">Tiếp</button>
+          </div>
+        </div>
       </section>
     </dialog>
 
@@ -216,6 +225,6 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
-    <script src="app.js?v=teacher-view-8"></script>
+    <script src="app.js?v=teacher-wrapped"></script>
   </body>
 </html>
