@@ -16,10 +16,22 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; min-height: 100vh; overflow-x: hidden; background: radial-gradient(ellipse at 50% 43%, #fffdf8 0%, #f8f4eb 51%, #f1ecdf 100%); }
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background-color: #87312d;
+  background-image:
+    linear-gradient(115deg, rgba(255, 242, 221, .08), transparent 42%, rgba(32, 7, 9, .16)),
+    url("assets/images/christmas-brick-wall.svg");
+  background-position: center, 0 0;
+  background-size: 100% 100%, 160px 80px;
+  background-repeat: no-repeat, repeat;
+}
 button, input, textarea { font: inherit; }
 button { cursor: pointer; }
-.topbar { height: 74px; padding: 0 clamp(22px, 6vw, 88px); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(50, 73, 59, .08); position: relative; z-index: 3; }
+.topbar { height: 74px; padding: 0 clamp(22px, 6vw, 88px); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(50, 73, 59, .08); background: rgba(255, 253, 248, .96); position: relative; z-index: 3; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-size: 14px; letter-spacing: -.3px; }
 .brand strong { font-weight: 700; }
 .brand-mark { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 50%; color: #fff8e9; background: var(--green); font-size: 16px; }
@@ -29,7 +41,7 @@ button { cursor: pointer; }
 .demo-banner { position: relative; z-index: 1; text-align: center; color: #8d7749; background: #f3ead7; border-radius: 0 0 6px 6px; max-width: 470px; padding: 7px 12px; margin: 0 auto -20px; font-size: 10px; }
 .demo-banner[hidden] { display: none; }
 main { max-width: 1080px; padding: 0 24px; margin: 0 auto; }
-.intro { text-align: center; padding-top: 40px; position: relative; z-index: 1; }
+.intro { width: min(100%, 860px); margin: 24px auto 14px; padding: 30px 24px 24px; border: 1px solid rgba(232, 225, 212, .9); border-radius: 16px; background: rgba(255, 253, 248, .98); box-shadow: 0 12px 36px rgba(44, 12, 12, .12); text-align: center; position: relative; z-index: 1; }
 .eyebrow { color: #ab8b54; font-size: 10px; font-weight: 700; letter-spacing: 2.2px; margin: 0 0 12px; }
 .intro .eyebrow { display: flex; justify-content: center; align-items: center; gap: 11px; }
 .intro .eyebrow span { width: 17px; height: 1px; background: #d3b87f; }
@@ -107,7 +119,7 @@ h1 #teacher-heading { color: var(--red); }
 .snow-ground { position: absolute; z-index: 1; pointer-events: none; bottom: 15px; width: 100%; height: 60px; border-radius: 50%; background: radial-gradient(ellipse, rgba(255, 255, 255, .95), rgba(235, 231, 218, .32) 68%, transparent 72%); }
 .snow { pointer-events: none; position: fixed; z-index: 0; width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, .9); box-shadow: 110px 180px #fff, 230px 70px rgba(255,255,255,.7), 340px 310px rgba(255,255,255,.8), 470px 120px rgba(255,255,255,.6), 590px 380px rgba(255,255,255,.7), 710px 200px #fff, 860px 90px rgba(255,255,255,.7), 990px 290px #fff; }
 .snow-one { top: 9%; left: 4%; }.snow-two { top: 18%; left: 20%; transform: scale(.7); opacity: .7; }
-.wish-cta { min-height: 88px; max-width: 676px; margin: -1px auto 0; border: 1px solid #e8e1d4; border-radius: 10px; background: rgba(255, 253, 248, .77); padding: 15px 19px; display: flex; align-items: center; gap: 14px; box-shadow: 0 9px 28px rgba(49, 53, 42, .035); position: relative; z-index: 2; }
+.wish-cta { min-height: 88px; max-width: 676px; margin: -1px auto 0; border: 1px solid #e8e1d4; border-radius: 10px; background: rgba(255, 253, 248, .94); padding: 15px 19px; display: flex; align-items: center; gap: 14px; box-shadow: 0 9px 28px rgba(49, 53, 42, .035); position: relative; z-index: 2; }
 .wish-cta[hidden] { display: none; }
 .cta-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 auto; border-radius: 50%; background: #f3ead7; color: #9b7a3d; font-size: 19px; }
 .cta-text { flex: 1; }
@@ -120,7 +132,7 @@ h1 #teacher-heading { color: var(--red); }
 .button-green span { margin-left: 9px; }
 .button-full { width: 100%; margin-top: 18px; }
 .button-quiet { background: #f3f0e9; color: #586157; }
-.footnote { text-align: center; color: #a4a296; font-size: 10px; letter-spacing: .3px; margin: 20px 0 30px; }
+.footnote { text-align: center; color: #fff0dd; font-size: 10px; letter-spacing: .3px; margin: 20px 0 30px; text-shadow: 0 1px 3px rgba(54, 15, 13, .45); }
 .footnote span { color: #bfaa7a; margin: 0 6px; }
 .modal { border: 0; padding: 0; background: transparent; width: min(92vw, 440px); max-width: none; max-height: 90vh; overflow: visible; }
 .modal::backdrop { background: rgba(22, 38, 29, .46); backdrop-filter: blur(3px); }
