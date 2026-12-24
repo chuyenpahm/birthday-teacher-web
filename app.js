@@ -370,7 +370,7 @@ function setAuthMode(mode) {
   $("#account-name").required = registering;
   $("#invite-code").required = registering && $("#account-type").value === "member";
   $("#new-teacher").required = registering && $("#account-type").value === "admin";
-  $("#auth-config-note").hidden = !onlineConfigured;
+  $("#auth-config-note").hidden = onlineConfigured;
 }
 
 function toggleAuthFields() {
