@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=teacher-view" />
+    <link rel="stylesheet" href="style.css?v=teacher-view-8" />
   </head>
   <body>
     <div class="snow snow-one" aria-hidden="true"></div>
@@ -31,7 +31,9 @@
         <p class="eyebrow"><span></span> MỘT NGÀY THẬT ĐẶC BIỆT <span></span></p>
         <h1>Gửi ngàn lời thương<br />đến <span id="teacher-heading">Cô giáo thân yêu</span></h1>
         <p class="intro-copy">Mỗi món quà là một lời chúc nhỏ, gom lại thành thật nhiều yêu thương.<br class="desktop-break" /> Chạm vào hộp quà để khám phá nhé!</p>
-        <button class="teacher-view-link" id="teacher-view-open" type="button">Cô giáo? Nhập mã để xem lời chúc</button>
+        <button class="button button-green teacher-view-link" id="teacher-view-open" type="button">
+          Dành cho cô giáo: Xem lời chúc <span aria-hidden="true">↗</span>
+        </button>
       </section>
 
       <section class="scene" aria-label="Cây thông và những hộp quà lời chúc">
@@ -132,7 +134,7 @@
         <p class="modal-subtitle">Nhập mã xem riêng do ban tổ chức gửi. Mã này khác với mã mời thành viên.</p>
         <form id="teacher-view-form">
           <label for="teacher-view-code">Mã xem lời chúc</label>
-          <input id="teacher-view-code" maxlength="32" autocomplete="off" autocapitalize="characters" placeholder="Nhập mã gồm 32 ký tự" required />
+          <input id="teacher-view-code" maxlength="8" minlength="8" pattern="[A-HJ-NP-Z2-9]{8}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Nhập mã gồm 8 ký tự" required />
           <div class="form-error" id="teacher-view-error" role="alert"></div>
           <button class="button button-green button-full" id="teacher-view-submit" type="submit">Xem lời chúc</button>
         </form>
@@ -214,6 +216,6 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
-    <script src="app.js?v=teacher-view"></script>
+    <script src="app.js?v=teacher-view-8"></script>
   </body>
 </html>

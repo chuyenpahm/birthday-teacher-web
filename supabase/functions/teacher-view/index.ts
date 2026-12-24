@@ -1,5 +1,27 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+type EdgeRuntime = typeof globalThis & {
+  Deno: {
+    env: { get(name: string): string | undefined };
+    serve(handler: (request: Request) => Response | Promise<Response>): void;
+  };
+};
 
+type TeacherEvent = { teacher_name: string };
+type StoredWish = {
+  sender: string;
+  message: string;
+  photo_path: string | null;
+  position: number;
+  created_at: string;
+};
+type VisibleWish = {
+  sender: string;
+  message: string;
+  photo_url: string | null;
+  position: number;
+  created_at: string;
+};
+
+const runtime = globalThis as EdgeRuntime;
 const allowedOrigin = "https://chuyenpahm.github.io";
 const responseHeaders = {
   "Access-Control-Allow-Origin": allowedOrigin,
@@ -15,7 +37,11 @@ function respond(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: responseHeaders });
 }
 
-Deno.serve(async (request: Request) => {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+runtime.Deno.serve(async (request: Request) => {
   const origin = request.headers.get("origin");
   if (origin && origin !== allowedOrigin) {
     return respond({ error: "Origin is not allowed." }, 403);
@@ -28,78 +54,136 @@ Deno.serve(async (request: Request) => {
     return respond({ error: "Method not allowed." }, 405);
   }
 
-  let input: { code?: unknown };
+  let input: unknown;
   try {
     input = await request.json();
   } catch {
     return respond({ error: "A valid JSON request is required." }, 400);
   }
 
-  if (!input || typeof input !== "object" || typeof input.code !== "string") {
+  if (!isRecord(input) || typeof input.code !== "string") {
     return respond({ error: "Mã xem không hợp lệ." }, 400);
   }
   const code = input.code.trim().toUpperCase();
-  if (!/^[0-9A-F]{32}$/.test(code)) {
+  if (!/^[A-HJ-NP-Z2-9]{8}$/.test(code)) {
     return respond({ error: "Mã xem không hợp lệ." }, 400);
   }
 
-  const projectUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!projectUrl || !serviceRoleKey) {
+  const projectUrlValue = runtime.Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = runtime.Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!projectUrlValue || !serviceRoleKey) {
     console.error("Teacher viewer is missing Supabase server configuration.");
     return respond({ error: "Dịch vụ xem lời chúc chưa được cấu hình." }, 503);
   }
 
-  const supabase = createClient(projectUrl, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const { data: access, error: accessError } = await supabase
-    .from("event_teacher_view_codes")
-    .select("event_id")
-    .eq("code", code)
-    .maybeSingle();
-  if (accessError) {
-    console.error("Teacher view code lookup failed:", accessError.message);
+  const projectUrl = projectUrlValue.replace(/\/+$/, "");
+  const serviceHeaders = {
+    apikey: serviceRoleKey,
+    Authorization: `Bearer ${serviceRoleKey}`,
+  };
+
+  const accessUrl = new URL(`${projectUrl}/rest/v1/event_teacher_view_codes`);
+  accessUrl.searchParams.set("select", "event_id");
+  accessUrl.searchParams.set("code", `eq.${code}`);
+  accessUrl.searchParams.set("limit", "1");
+  const accessResponse = await fetch(accessUrl, { headers: serviceHeaders });
+  if (!accessResponse.ok) {
+    console.error("Teacher view code lookup failed:", accessResponse.status);
     return respond({ error: "Không thể kiểm tra mã xem lúc này." }, 500);
   }
-  if (!access) return respond({ error: "Mã xem không đúng hoặc đã hết hiệu lực." }, 401);
+  const accessRows: unknown = await accessResponse.json();
+  if (!Array.isArray(accessRows)) {
+    console.error("Teacher view code lookup returned an invalid response.");
+    return respond({ error: "Không thể kiểm tra mã xem lúc này." }, 500);
+  }
+  const accessRow = accessRows[0];
+  if (!isRecord(accessRow) || typeof accessRow.event_id !== "string") {
+    return respond({ error: "Mã xem không đúng hoặc đã hết hiệu lực." }, 401);
+  }
+  const eventId = accessRow.event_id;
 
-  const { data: event, error: eventError } = await supabase
-    .from("events")
-    .select("teacher_name")
-    .eq("id", access.event_id)
-    .single();
-  if (eventError) {
-    console.error("Teacher view event lookup failed:", eventError.message);
+  const eventUrl = new URL(`${projectUrl}/rest/v1/events`);
+  eventUrl.searchParams.set("select", "teacher_name");
+  eventUrl.searchParams.set("id", `eq.${eventId}`);
+  eventUrl.searchParams.set("limit", "1");
+  const eventResponse = await fetch(eventUrl, { headers: serviceHeaders });
+  if (!eventResponse.ok) {
+    console.error("Teacher view event lookup failed:", eventResponse.status);
+    return respond({ error: "Không thể tải lời chúc lúc này." }, 500);
+  }
+  const eventRows: unknown = await eventResponse.json();
+  const eventRow = Array.isArray(eventRows) ? eventRows[0] : null;
+  if (!isRecord(eventRow) || typeof eventRow.teacher_name !== "string") {
+    console.error("Teacher view event lookup returned an invalid response.");
+    return respond({ error: "Không thể tải lời chúc lúc này." }, 500);
+  }
+  const event: TeacherEvent = { teacher_name: eventRow.teacher_name };
+
+  const wishesUrl = new URL(`${projectUrl}/rest/v1/wishes`);
+  wishesUrl.searchParams.set("select", "sender,message,photo_path,position,created_at");
+  wishesUrl.searchParams.set("event_id", `eq.${eventId}`);
+  wishesUrl.searchParams.set("order", "position.asc,created_at.asc");
+  const wishesResponse = await fetch(wishesUrl, { headers: serviceHeaders });
+  if (!wishesResponse.ok) {
+    console.error("Teacher view wishes lookup failed:", wishesResponse.status);
+    return respond({ error: "Không thể tải lời chúc lúc này." }, 500);
+  }
+  const wishesData: unknown = await wishesResponse.json();
+  if (!Array.isArray(wishesData)) {
+    console.error("Teacher view wishes lookup returned an invalid response.");
     return respond({ error: "Không thể tải lời chúc lúc này." }, 500);
   }
 
-  const { data: wishes, error: wishesError } = await supabase
-    .from("wishes")
-    .select("sender,message,photo_path,position,created_at")
-    .eq("event_id", access.event_id)
-    .order("position", { ascending: true })
-    .order("created_at", { ascending: true });
-  if (wishesError) {
-    console.error("Teacher view wishes lookup failed:", wishesError.message);
-    return respond({ error: "Không thể tải lời chúc lúc này." }, 500);
-  }
-
-  const visibleWishes = [];
-  for (const wish of wishes) {
-    let photoUrl: string | null = null;
-    if (wish.photo_path) {
-      const { data: signedPhoto, error: photoError } = await supabase.storage
-        .from("birthday-photos")
-        .createSignedUrl(wish.photo_path, 3600);
-      if (photoError) {
-        console.error("Teacher view photo signing failed:", photoError.message);
-        return respond({ error: "Không thể tải ảnh lời chúc lúc này." }, 502);
-      }
-      photoUrl = signedPhoto.signedUrl;
+  const wishes: VisibleWish[] = [];
+  for (const wishData of wishesData) {
+    if (
+      !isRecord(wishData)
+      || typeof wishData.sender !== "string"
+      || typeof wishData.message !== "string"
+      || !(wishData.photo_path === null || typeof wishData.photo_path === "string")
+      || typeof wishData.position !== "number"
+      || typeof wishData.created_at !== "string"
+    ) {
+      console.error("Teacher view wishes lookup returned an invalid wish.");
+      return respond({ error: "Không thể tải lời chúc lúc này." }, 500);
     }
 
-    visibleWishes.push({
+    const wish: StoredWish = {
+      sender: wishData.sender,
+      message: wishData.message,
+      photo_path: wishData.photo_path,
+      position: wishData.position,
+      created_at: wishData.created_at,
+    };
+    let photoUrl: string | null = null;
+    if (wish.photo_path) {
+      const path = wish.photo_path.split("/").map(encodeURIComponent).join("/");
+      const photoResponse = await fetch(
+        `${projectUrl}/storage/v1/object/sign/birthday-photos/${path}`,
+        {
+          method: "POST",
+          headers: {
+            ...serviceHeaders,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ expiresIn: 3600 }),
+        },
+      );
+      if (!photoResponse.ok) {
+        console.error("Teacher view photo signing failed:", photoResponse.status);
+        return respond({ error: "Không thể tải ảnh lời chúc lúc này." }, 502);
+      }
+      const photoData: unknown = await photoResponse.json();
+      if (!isRecord(photoData) || typeof photoData.signedURL !== "string") {
+        console.error("Teacher view photo signing returned an invalid response.");
+        return respond({ error: "Không thể tải ảnh lời chúc lúc này." }, 502);
+      }
+      photoUrl = photoData.signedURL.startsWith("http")
+        ? photoData.signedURL
+        : `${projectUrl}/storage/v1${photoData.signedURL.startsWith("/") ? "" : "/"}${photoData.signedURL}`;
+    }
+
+    wishes.push({
       sender: wish.sender,
       message: wish.message,
       photo_url: photoUrl,
@@ -108,5 +192,5 @@ Deno.serve(async (request: Request) => {
     });
   }
 
-  return respond({ teacher_name: event.teacher_name, wishes: visibleWishes });
+  return respond({ teacher_name: event.teacher_name, wishes });
 });

@@ -37,8 +37,8 @@ h1, h2, h3, p { margin-top: 0; }
 h1 { font: 600 clamp(34px, 5vw, 53px)/1.14 "Playfair Display", Georgia, serif; letter-spacing: -1.35px; margin: 0; color: #25392f; }
 h1 span { color: var(--red); }
 .intro-copy { color: #777e74; font-size: 13px; line-height: 1.8; margin: 13px 0 0; }
-.teacher-view-link { margin-top: 12px; border: 0; background: transparent; color: var(--green); font-size: 11px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-.teacher-view-link:hover { color: var(--green-dark); }
+.teacher-view-link { margin-top: 20px; min-height: 44px; padding: 12px 20px; border-radius: 999px; font-size: 12px; box-shadow: 0 5px 14px rgba(36, 88, 68, .16); }
+.teacher-view-link:focus-visible { outline: 3px solid #d9b56d; outline-offset: 3px; }
 .scene { height: 410px; position: relative; max-width: 720px; margin: 0 auto; }
 .tree-glow { position: absolute; width: 410px; height: 320px; bottom: 28px; left: 50%; transform: translateX(-50%); background: radial-gradient(ellipse, rgba(229, 208, 155, .27), transparent 67%); }
 .tree { position: absolute; width: 278px; height: 332px; left: 50%; bottom: 42px; transform: translateX(-50%); filter: drop-shadow(0 11px 9px rgba(30, 55, 37, .1)); }

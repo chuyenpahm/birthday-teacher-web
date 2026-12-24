@@ -1,5 +1,19 @@
 create extension if not exists pgcrypto;
 
+create or replace function public.generate_teacher_view_code()
+returns text
+language sql
+volatile
+set search_path = public, pg_temp
+as $$
+  select string_agg(
+    substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', get_byte(random_bytes.bytes, sequence.index) % 32 + 1, 1),
+    '' order by sequence.index
+  )
+  from generate_series(0, 7) as sequence(index)
+  cross join lateral (select uuid_send(gen_random_uuid()) as bytes) as random_bytes;
+$$;
+
 create table if not exists public.events (
   id uuid primary key default gen_random_uuid(),
   admin_id uuid not null unique references auth.users(id) on delete cascade,
@@ -10,7 +24,8 @@ create table if not exists public.events (
 
 create table if not exists public.event_teacher_view_codes (
   event_id uuid primary key references public.events(id) on delete cascade,
-  code text not null unique default upper(replace(gen_random_uuid()::text, '-', '')),
+  code text not null unique default public.generate_teacher_view_code()
+    check (code ~ '^[A-HJ-NP-Z2-9]{8}$'),
   created_at timestamptz not null default now()
 );
 

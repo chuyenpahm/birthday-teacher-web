@@ -10,8 +10,13 @@ const securityHeaders = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Cache-Control": "public, max-age=300",
 };
+const runtime = globalThis as typeof globalThis & {
+  Deno: {
+    serve(handler: (request: Request) => Response | Promise<Response>): void;
+  };
+};
 
-Deno.serve(async (request: Request) => {
+runtime.Deno.serve(async (request: Request) => {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response("Method not allowed", {
       status: 405,
