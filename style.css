@@ -21,13 +21,14 @@ body {
   min-width: 320px;
   min-height: 100vh;
   overflow-x: hidden;
-  background-color: #87312d;
+  background-color: #21130f;
   background-image:
-    linear-gradient(115deg, rgba(255, 242, 221, .08), transparent 42%, rgba(32, 7, 9, .16)),
-    url("assets/images/christmas-brick-wall.svg");
-  background-position: center, 0 0;
-  background-size: 100% 100%, 160px 80px;
-  background-repeat: no-repeat, repeat;
+    linear-gradient(115deg, rgba(255, 242, 221, .04), transparent 42%, rgba(32, 7, 9, .14)),
+    url("assets/images/christmas-brick-wall-photo.png");
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 button, input, textarea { font: inherit; }
 button { cursor: pointer; }
