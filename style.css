@@ -124,7 +124,8 @@ h1 span { color: var(--red); }
 .teacher-code-display { gap: 12px; }
 .teacher-code-copy { display: grid; min-width: 0; gap: 4px; }
 .teacher-code-copy strong { overflow-wrap: anywhere; font-size: 11px; letter-spacing: 1px; }
-.teacher-view-card { width: min(92vw, 650px); }
+.teacher-view-modal { width: min(92vw, 650px); }
+.teacher-view-card { width: 100%; }
 .teacher-view-wishes { display: grid; gap: 10px; max-height: 58vh; overflow-y: auto; }
 .teacher-wish { padding: 13px; border: 1px solid #eee9df; border-radius: 7px; background: #fffefa; }
 .teacher-wish strong { display: block; margin-bottom: 6px; color: var(--green); font-size: 12px; }
