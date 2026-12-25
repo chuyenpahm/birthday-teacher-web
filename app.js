@@ -822,7 +822,8 @@ $("#teacher-story-download").addEventListener("click", async () => {
     await exportWrappedVideo(teacherStoryTeacherName, teacherStoryGroups, (message) => {
       status.textContent = message;
     });
-    status.textContent = "Đã tạo xong MP4 và bắt đầu tải xuống.";
+    status.textContent = "";
+    status.hidden = true;
   } catch (error) {
     console.error("Không thể xuất video Wrapped MP4:", error);
     status.textContent = error.message || "Không thể tạo video. Vui lòng thử lại.";
