@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=tree-orbit-v24" />
+    <link rel="stylesheet" href="style.css?v=tree-orbit-v25" />
     <script type="importmap">
       {
         "imports": {
@@ -291,6 +291,11 @@
             <button class="button button-green" id="teacher-story-next" type="button">Tiếp</button>
           </div>
         </div>
+        <div class="teacher-story-export">
+          <button class="button button-quiet" id="teacher-story-download" type="button">Tải Wrapped về máy · MP4</button>
+          <p id="teacher-story-export-status" role="status" aria-live="polite" hidden></p>
+          <p class="teacher-story-export-note">Video dọc, không có âm thanh. Nội dung được xử lý ngay trên thiết bị của cô.</p>
+        </div>
       </section>
     </dialog>
 
@@ -360,7 +365,7 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
-    <script type="module" id="tree3d-module" src="tree3d.js?v=tree-orbit-v24"></script>
-    <script src="app.js?v=tree-orbit-v24"></script>
+    <script type="module" id="tree3d-module" src="tree3d.js?v=tree-orbit-v25"></script>
+    <script src="app.js?v=tree-orbit-v25"></script>
   </body>
 </html>

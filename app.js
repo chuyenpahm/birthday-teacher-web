@@ -27,6 +27,8 @@ let teacherViewData = null;
 let teacherTreeMode = false;
 let teacherStorySlides = [];
 let teacherStoryIndex = 0;
+let teacherStoryTeacherName = "";
+let teacherStoryGroups = [];
 let teacherStoryAutoSlideCount = 0;
 let teacherStorySlideDuration = 15000;
 let teacherStoryTimer = null;
@@ -416,6 +418,8 @@ function showTeacherStorySlide(index, direction = 1) {
 function startTeacherStory(teacherName, wishes) {
   clearTeacherStoryTimers();
   const groups = groupTeacherWishes(wishes);
+  teacherStoryTeacherName = teacherName;
+  teacherStoryGroups = groups;
   teacherStorySlides = [
     () => createTeacherStoryCover(teacherName, groups.length),
     ...groups.map((group, index) => () => createTeacherPersonPage(group, index, groups.length)),
@@ -425,6 +429,8 @@ function startTeacherStory(teacherName, wishes) {
   teacherStorySlideDuration = groups.length
     ? Math.max(1200, Math.round(15000 / teacherStoryAutoSlideCount))
     : 2200;
+  $("#teacher-story-export-status").hidden = true;
+  $("#teacher-story-download").disabled = false;
   showTeacherStorySlide(0);
 }
 
@@ -804,6 +810,25 @@ $("#teacher-story-next").addEventListener("click", () => {
 });
 $("#teacher-story-skip").addEventListener("click", () => {
   showTeacherStorySlide(teacherStorySlides.length - 1);
+});
+$("#teacher-story-download").addEventListener("click", async () => {
+  const button = $("#teacher-story-download");
+  const status = $("#teacher-story-export-status");
+  button.disabled = true;
+  status.hidden = false;
+  status.textContent = "Đang chuẩn bị video...";
+  try {
+    const { exportWrappedVideo } = await import("./wrapped-video.js?v=tree-orbit-v25");
+    await exportWrappedVideo(teacherStoryTeacherName, teacherStoryGroups, (message) => {
+      status.textContent = message;
+    });
+    status.textContent = "Đã tạo xong MP4 và bắt đầu tải xuống.";
+  } catch (error) {
+    console.error("Không thể xuất video Wrapped MP4:", error);
+    status.textContent = error.message || "Không thể tạo video. Vui lòng thử lại.";
+  } finally {
+    button.disabled = false;
+  }
 });
 $("#teacher-view-results-dialog").addEventListener("close", clearTeacherStoryTimers);
 $("#copy-teacher-view-code").addEventListener("click", async () => {

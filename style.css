@@ -224,6 +224,11 @@ h1 #teacher-heading { color: var(--red); }
 .teacher-story-controls > span { color: #85877e; font-size: 10px; }
 .teacher-story-actions { display: flex; align-items: center; gap: 7px; }
 .teacher-story-controls .button { padding: 10px 13px; font-size: 11px; }
+.teacher-story-export { display: grid; justify-items: center; gap: 7px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #eee9df; }
+.teacher-story-export .button { padding: 10px 14px; font-size: 11px; }
+.teacher-story-export-status, .teacher-story-export-note { margin: 0; color: #777e74; font-size: 10px; line-height: 1.5; text-align: center; }
+.teacher-story-export-status { color: var(--green-dark); }
+.teacher-story-export-status[hidden] { display: none; }
 @keyframes teacher-page-flip-forward { from { opacity: .5; transform: rotateY(-18deg) translateX(12px); } to { opacity: 1; transform: rotateY(0) translateX(0); } }
 @keyframes teacher-page-flip-back { from { opacity: .5; transform: rotateY(18deg) translateX(-12px); } to { opacity: 1; transform: rotateY(0) translateX(0); } }
 @media (prefers-reduced-motion: reduce) {
