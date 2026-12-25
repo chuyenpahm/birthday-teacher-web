@@ -818,7 +818,7 @@ $("#teacher-story-download").addEventListener("click", async () => {
   status.hidden = false;
   status.textContent = "Đang chuẩn bị video...";
   try {
-    const { exportWrappedVideo } = await import("./wrapped-video.js?v=tree-orbit-v25");
+    const { exportWrappedVideo } = await import("./wrapped-video.js?v=tree-orbit-v26");
     await exportWrappedVideo(teacherStoryTeacherName, teacherStoryGroups, (message) => {
       status.textContent = message;
     });

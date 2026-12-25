@@ -1,8 +1,10 @@
-const WIDTH = 720;
-const HEIGHT = 1280;
+const WIDTH = 1280;
+const HEIGHT = 720;
 const FRAME_RATE = 24;
-const TRANSITION_DURATION = 0.45;
-const BITRATE = 1_800_000;
+const MAX_DURATION_SECONDS = 30;
+const MAX_FRAMES = FRAME_RATE * MAX_DURATION_SECONDS;
+const TRANSITION_DURATION = 0.22;
+const BITRATE = 2_500_000;
 
 const colors = {
   paper: "#f6f1e7",
@@ -53,7 +55,7 @@ function wrapText(context, text, maxWidth) {
 function createSlides(groups, teacherName, measureContext) {
   const slides = [{
     type: "cover",
-    duration: 2.4,
+    duration: 1.25,
     teacherName,
     senderCount: groups.length,
     wishCount: groups.reduce((count, group) => count + group.wishes.length, 0),
@@ -61,16 +63,16 @@ function createSlides(groups, teacherName, measureContext) {
 
   for (const group of groups) {
     group.wishes.forEach((wish, wishIndex) => {
-      measureContext.font = '500 29px "Playfair Display", Georgia, serif';
-      const lines = wrapText(measureContext, wish.message, 520);
-      const linesPerPage = wish.photo_url ? 8 : 15;
+      measureContext.font = '500 28px "Playfair Display", Georgia, serif';
+      const lines = wrapText(measureContext, wish.message, wish.photo_url ? 700 : 1040);
+      const linesPerPage = wish.photo_url ? 8 : 10;
       const pageCount = Math.ceil(lines.length / linesPerPage);
 
       for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
         const pageLines = lines.slice(pageIndex * linesPerPage, (pageIndex + 1) * linesPerPage);
         slides.push({
           type: "wish",
-          duration: Math.min(8, Math.max(2.6, 1.7 + pageLines.length * 0.32)),
+          duration: Math.min(1.4, Math.max(0.7, 0.45 + pageLines.length * 0.045)),
           sender: group.sender,
           wishNumber: wishIndex + 1,
           wishCount: group.wishes.length,
@@ -85,12 +87,42 @@ function createSlides(groups, teacherName, measureContext) {
 
   slides.push({
     type: "closing",
-    duration: 2.6,
+    duration: 1.3,
     senderCount: groups.length,
     wishCount: groups.reduce((count, group) => count + group.wishes.length, 0),
     teacherName,
   });
   return slides;
+}
+
+function allocateSlideFrames(slides) {
+  if (slides.length > MAX_FRAMES) {
+    throw new Error("Có quá nhiều trang lời chúc để đưa vào video tối đa 30 giây.");
+  }
+
+  const desiredFrames = slides.map((slide) => slide.duration * FRAME_RATE);
+  const desiredTotal = desiredFrames.reduce((total, frames) => total + frames, 0);
+  const totalFrames = Math.min(MAX_FRAMES, Math.max(slides.length, Math.ceil(desiredTotal)));
+  const additionalFrames = totalFrames - slides.length;
+  const weights = desiredFrames.map((frames) => Math.max(0, frames - 1));
+  const totalWeight = weights.reduce((total, weight) => total + weight, 0);
+  const allocations = weights.map((weight) => {
+    const exactFrames = totalWeight ? (additionalFrames * weight) / totalWeight : 0;
+    return { frames: Math.floor(exactFrames), remainder: exactFrames % 1 };
+  });
+  const unallocated = additionalFrames - allocations.reduce((total, item) => total + item.frames, 0);
+  const priority = allocations
+    .map((item, index) => ({ index, remainder: item.remainder }))
+    .sort((a, b) => b.remainder - a.remainder);
+  for (let index = 0; index < unallocated; index++) {
+    allocations[priority[index].index].frames++;
+  }
+
+  slides.forEach((slide, index) => {
+    slide.frameCount = allocations[index].frames + 1;
+    slide.duration = slide.frameCount / FRAME_RATE;
+  });
+  return totalFrames;
 }
 
 function drawBackground(context) {
@@ -127,10 +159,10 @@ function drawBackground(context) {
 
 function drawEyebrow(context, text, y) {
   context.fillStyle = colors.gold;
-  context.font = '700 18px "DM Sans", Arial, sans-serif';
+  context.font = '700 15px "DM Sans", Arial, sans-serif';
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.letterSpacing = "3px";
+  context.letterSpacing = "2px";
   context.fillText(text, WIDTH / 2, y);
   context.letterSpacing = "0px";
 }
@@ -148,34 +180,35 @@ function drawCenteredText(context, text, y, font, color, maxWidth = 560) {
 }
 
 function drawWishSlide(context, slide, images) {
-  drawEyebrow(context, `MÓN QUÀ ${String(slide.wishNumber).padStart(2, "0")} / ${String(slide.wishCount).padStart(2, "0")}`, 145);
+  drawEyebrow(context, `MÓN QUÀ ${String(slide.wishNumber).padStart(2, "0")} / ${String(slide.wishCount).padStart(2, "0")}`, 92);
   drawCenteredText(
     context,
     `Từ ${slide.sender}`,
-    235,
-    '600 38px "Playfair Display", Georgia, serif',
+    166,
+    '600 34px "Playfair Display", Georgia, serif',
     colors.green,
+    1080,
   );
   if (slide.pageCount > 1) {
     context.fillStyle = colors.muted;
-    context.font = '500 17px "DM Sans", Arial, sans-serif';
+    context.font = '500 14px "DM Sans", Arial, sans-serif';
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillText(`Lời chúc tiếp tục · ${slide.pageNumber}/${slide.pageCount}`, WIDTH / 2, 295);
+    context.fillText(`Lời chúc tiếp tục · ${slide.pageNumber}/${slide.pageCount}`, WIDTH / 2, 202);
   }
 
   context.fillStyle = "#fffaf0";
   context.strokeStyle = "#e8dfce";
   context.lineWidth = 2;
   context.beginPath();
-  context.roundRect(66, 345, WIDTH - 132, 790, 20);
+  context.roundRect(60, 228, WIDTH - 120, 402, 20);
   context.fill();
   context.stroke();
 
   if (slide.photoUrl) {
     const image = images.get(slide.photoUrl);
     if (image) {
-      const box = { x: 194, y: 382, width: 332, height: 265 };
+      const box = { x: 96, y: 275, width: 300, height: 300 };
       const scale = Math.min(box.width / image.naturalWidth, box.height / image.naturalHeight);
       const width = image.naturalWidth * scale;
       const height = image.naturalHeight * scale;
@@ -184,18 +217,20 @@ function drawWishSlide(context, slide, images) {
   }
 
   context.fillStyle = colors.ink;
-  context.font = '500 29px "Playfair Display", Georgia, serif';
+  context.font = '500 28px "Playfair Display", Georgia, serif';
   context.textAlign = "left";
   context.textBaseline = "top";
-  const lineHeight = 42;
-  const startY = slide.photoUrl ? 690 : 425;
-  slide.lines.forEach((line, index) => context.fillText(line, 102, startY + index * lineHeight, 516));
+  const lineHeight = 35;
+  const startX = slide.photoUrl ? 452 : 120;
+  const startY = 277;
+  const maxWidth = slide.photoUrl ? 700 : 1040;
+  slide.lines.forEach((line, index) => context.fillText(line, startX, startY + index * lineHeight, maxWidth));
 
   context.fillStyle = colors.gold;
-  context.font = '24px Georgia, serif';
+  context.font = '20px Georgia, serif';
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.fillText("✦", WIDTH / 2, 1080);
+  context.fillText("✦", WIDTH / 2, 602);
 }
 
 function drawSlide(context, slide, images) {
@@ -204,61 +239,61 @@ function drawSlide(context, slide, images) {
   context.textAlign = "center";
 
   if (slide.type === "cover") {
-    drawEyebrow(context, "MỘT CUỐN LƯU BÚT", 350);
+    drawEyebrow(context, "MỘT CUỐN LƯU BÚT", 142);
     context.fillStyle = colors.gold;
-    context.font = '70px Georgia, serif';
+    context.font = '58px Georgia, serif';
     context.textBaseline = "middle";
-    context.fillText("✦", WIDTH / 2, 460);
+    context.fillText("✦", WIDTH / 2, 238);
     drawCenteredText(
       context,
       `Những lời thương dành tặng ${slide.teacherName}`,
-      600,
-      '600 48px "Playfair Display", Georgia, serif',
+      360,
+      '600 44px "Playfair Display", Georgia, serif',
       colors.green,
-      560,
+      1040,
     );
     drawCenteredText(
       context,
       `${slide.senderCount} người · ${slide.wishCount} lời chúc`,
-      770,
-      '500 23px "DM Sans", Arial, sans-serif',
+      478,
+      '500 21px "DM Sans", Arial, sans-serif',
       colors.muted,
     );
     drawCenteredText(
       context,
       "Gom lại bằng tất cả yêu thương",
-      875,
-      'italic 26px "Playfair Display", Georgia, serif',
+      548,
+      'italic 23px "Playfair Display", Georgia, serif',
       colors.red,
     );
   } else if (slide.type === "wish") {
     drawWishSlide(context, slide, images);
   } else {
-    drawEyebrow(context, "GÓP NHẶT TỪNG YÊU THƯƠNG", 435);
+    drawEyebrow(context, "GÓP NHẶT TỪNG YÊU THƯƠNG", 216);
     context.fillStyle = colors.gold;
-    context.font = '64px Georgia, serif';
+    context.font = '56px Georgia, serif';
     context.textBaseline = "middle";
-    context.fillText("✦", WIDTH / 2, 545);
+    context.fillText("✦", WIDTH / 2, 300);
     drawCenteredText(
       context,
       `Chúc mừng sinh nhật ${slide.teacherName}`,
-      675,
-      '600 47px "Playfair Display", Georgia, serif',
+      376,
+      '600 43px "Playfair Display", Georgia, serif',
       colors.green,
-      560,
+      1040,
     );
     drawCenteredText(
       context,
       `${slide.senderCount} người đã gửi ${slide.wishCount} lời chúc`,
-      825,
-      '500 22px "DM Sans", Arial, sans-serif',
+      480,
+      '500 20px "DM Sans", Arial, sans-serif',
       colors.muted,
     );
     drawCenteredText(
       context,
       "Chúng em thương cô thật nhiều!",
-      925,
-      'italic 27px "Playfair Display", Georgia, serif',
+      540,
+      'italic 24px "Playfair Display", Georgia, serif',
       colors.red,
     );
   }
@@ -267,7 +302,7 @@ function drawSlide(context, slide, images) {
   context.font = '500 16px "DM Sans", Arial, sans-serif';
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.fillText("MÙA QUÀ YÊU THƯƠNG", WIDTH / 2, HEIGHT - 93);
+  context.fillText("MÙA QUÀ YÊU THƯƠNG", WIDTH / 2, HEIGHT - 42);
 }
 
 async function loadSlideImages(slides) {
@@ -320,6 +355,7 @@ export async function exportWrappedVideo(teacherName, groups, onProgress = () =>
   if (!context) throw new Error("Không thể khởi tạo khung hình video trên thiết bị này.");
 
   const slides = createSlides(groups, teacherName, context);
+  const totalFrames = allocateSlideFrames(slides);
   const images = await loadSlideImages(slides);
   const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, Quality, getFirstEncodableVideoCodec } =
     await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm");
@@ -351,8 +387,6 @@ export async function exportWrappedVideo(teacherName, groups, onProgress = () =>
   let activeSlideIndex = 0;
   drawSlide(slideContexts[activeCanvasIndex], slides[0], images);
   let slideStart = 0;
-  const totalDuration = slides.reduce((total, slide) => total + slide.duration, 0);
-  const totalFrames = Math.ceil(totalDuration * FRAME_RATE);
 
   try {
     for (let frame = 0; frame < totalFrames; frame++) {
@@ -369,8 +403,12 @@ export async function exportWrappedVideo(teacherName, groups, onProgress = () =>
       }
 
       const elapsed = timestamp - slideStart;
-      const transitionProgress = activeSlideIndex > 0
-        ? Math.min(elapsed / TRANSITION_DURATION, 1)
+      const currentSlideDuration = slides[activeSlideIndex].duration;
+      const transitionDuration = currentSlideDuration >= 0.5
+        ? Math.min(TRANSITION_DURATION, currentSlideDuration * 0.35)
+        : 0;
+      const transitionProgress = activeSlideIndex > 0 && transitionDuration > 0
+        ? Math.min(elapsed / transitionDuration, 1)
         : 1;
       context.clearRect(0, 0, WIDTH, HEIGHT);
       if (transitionProgress < 1) {
